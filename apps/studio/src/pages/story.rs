@@ -231,3 +231,23 @@ fn choice(s: &Studio, c: &C, story: &Story, combo: usize, index: usize, options:
     }
     row().child(button).child(list)
 }
+
+/// The Input page's drawn caret, while one is being tried there: placed over the field's own,
+/// which the page hides.
+pub fn drawn_caret(s: &Studio, c: &C, cx: &mut rune::Cx<Studio>) -> Option<El> {
+    use studio_ui::components::{Shape, caret};
+    if s.route != Route::Story("input") {
+        return None;
+    }
+    let story = studio_ui::stories::INPUT;
+    let args = studio_ui::story::Args::new(&story, s.combo("input") % story.combinations());
+    let shape = match args.choice("caret") {
+        "Bar" => Shape::Bar,
+        "Thin" => Shape::Thin,
+        "Block" => Shape::Block,
+        "Underline" => Shape::Underline,
+        _ => return None,
+    };
+    let at = cx.caret("story/input")?;
+    Some(caret(c, at, shape, args.toggle("glide")))
+}

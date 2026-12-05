@@ -122,31 +122,12 @@ fn view(s: &Studio, cx: &mut Cx<Studio>) -> El {
         .scroll(rune::ScrollSpec::default())
         .child(col().w_full().max_w(1180.0).px(space::s10()).pt(space::s10()).pb(space::s16()).gap(space::s8()).child(page));
     let root = frame(s, &c, main);
-    match drawn_caret(s, &c, cx) {
+    match pages::story::drawn_caret(s, &c, cx) {
         Some(caret) => root.child(caret),
         None => root,
     }
 }
 
-/// The Input page's drawn caret, while one is being tried there: placed over the field's own,
-/// which the page hides.
-fn drawn_caret(s: &Studio, c: &C, cx: &mut Cx<Studio>) -> Option<El> {
-    use studio_ui::components::{Shape, caret};
-    if s.route != Route::Story("input") {
-        return None;
-    }
-    let story = studio_ui::stories::INPUT;
-    let args = studio_ui::story::Args::new(&story, s.combo("input") % story.combinations());
-    let shape = match args.choice("caret") {
-        "Bar" => Shape::Bar,
-        "Thin" => Shape::Thin,
-        "Block" => Shape::Block,
-        "Underline" => Shape::Underline,
-        _ => return None,
-    };
-    let at = cx.caret("story/input")?;
-    Some(caret(c, at, shape, args.toggle("glide")))
-}
 
 /// The sidebar, the main area, and the palette over both.
 fn frame(s: &Studio, c: &C, main: El) -> El {
@@ -219,13 +200,6 @@ fn try_tokens() {
     }
 }
 
-/// `STUDIO_FONTS="Geist,Geist Mono"` draws the Studio in other families, for comparing type.
-fn try_fonts() -> Option<(&'static str, &'static str)> {
-    let spec = std::env::var("STUDIO_FONTS").ok()?;
-    let (sans, mono) = spec.split_once(',').unwrap_or((spec.as_str(), "ui-monospace"));
-    Some((Box::leak(sans.trim().to_owned().into_boxed_str()), Box::leak(mono.trim().to_owned().into_boxed_str())))
-}
-
 fn main() {
     try_tokens();
     rune::prewarm_gpu();
@@ -238,23 +212,8 @@ fn main() {
             ("colors", |s| s.go(Route::Foundation("colors"))),
             ("typography", |s| s.go(Route::Foundation("typography"))),
             ("spacing", |s| s.go(Route::Foundation("spacing"))),
-            ("spacing-tuned", |s| {
-                s.go(Route::Foundation("spacing"));
-                s.tuned.insert("space.S8".into(), 48.0);
-                s.tuned.insert("text.body".into(), 16.0);
-                s.tuned.insert("radius.XL".into(), 4.0);
-            }),
             ("radii", |s| s.go(Route::Foundation("radii"))),
             ("button", |s| s.go(Route::Story("button"))),
-            ("button-primary", |s| {
-                s.go(Route::Story("button"));
-                s.combos.insert("button", studio_ui::stories::BUTTON.with_value(0, 0, 1));
-            }),
-            ("button-primary-light", |s| {
-                s.go(Route::Story("button"));
-                s.combos.insert("button", studio_ui::stories::BUTTON.with_value(0, 0, 1));
-                s.scheme = Scheme::Light;
-            }),
             ("button-open", |s| {
                 s.go(Route::Story("button"));
                 s.open_choice = Some(("button", 0));
@@ -263,34 +222,8 @@ fn main() {
                 s.go(Route::Story("switch"));
                 s.combos.insert("switch", 1);
             }),
-            ("switch-on-light", |s| {
-                s.go(Route::Story("switch"));
-                s.combos.insert("switch", 1);
-                s.scheme = Scheme::Light;
-            }),
             ("segmented", |s| s.go(Route::Story("segmented"))),
             ("input", |s| s.go(Route::Story("input"))),
-            ("input-filled", |s| {
-                s.go(Route::Story("input"));
-                s.combos.insert("input", studio_ui::stories::INPUT.with_value(0, 1, 1));
-            }),
-            ("input-filled-light", |s| {
-                s.go(Route::Story("input"));
-                s.combos.insert("input", studio_ui::stories::INPUT.with_value(0, 1, 1));
-                s.scheme = Scheme::Light;
-            }),
-            ("input-caret", |s| {
-                s.go(Route::Story("input"));
-                let story = studio_ui::stories::INPUT;
-                let i = story.with_value(story.with_value(0, 2, 3), 1, 0);
-                s.combos.insert("input", i);
-                s.demo = rune::TextEdit::new("Midnight navy");
-                s.demo.focused = true;
-            }),
-            ("input-light", |s| {
-                s.go(Route::Story("input"));
-                s.scheme = Scheme::Light;
-            }),
             ("reel", |s| {
                 s.go(Route::Reel);
                 for _ in 0..6 {
@@ -309,20 +242,6 @@ fn main() {
         fonts: studio_ui::text::FONTS,
         families: studio_ui::text::FAMILIES,
         ..AppSpec::new("Studio", (1280.0, 820.0), Studio::default, view)
-    };
-    let spec = match try_fonts() {
-        Some(families) => AppSpec { families, ..spec },
-        None => spec,
-    };
-    // `STUDIO_FONT_FILE` loads a font file for `STUDIO_FONTS` to name.
-    let spec = match std::env::var("STUDIO_FONT_FILE").ok().and_then(|p| std::fs::read(p).ok()) {
-        Some(bytes) => {
-            let bytes: &'static [u8] = Box::leak(bytes.into_boxed_slice());
-            let mut fonts = studio_ui::text::FONTS.to_vec();
-            fonts.push(bytes);
-            AppSpec { fonts: Box::leak(fonts.into_boxed_slice()), ..spec }
-        }
-        None => spec,
     };
     // The traffic lights sit in the sidebar's top band, lined up with its rows.
     let lights = (nav::INSET, (nav::BAND - rune::Chrome::TRAFFIC_LIGHT) / 2.0);
