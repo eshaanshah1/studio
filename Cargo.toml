@@ -1,0 +1,39 @@
+[workspace]
+resolver = "3"
+members = ["crates/ui", "apps/studio"]
+# Rune lives in `rune/` (a squashed subtree of the private fork; scripts/rune-sync.sh pulls
+# upstream). It is its own workspace.
+exclude = ["rune"]
+default-members = ["apps/studio"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+version = "0.1.0"
+
+[workspace.dependencies]
+# Rune comes from `rune/` in this repo.
+rune = { path = "rune/crates/rune" }
+rune-kit = { path = "rune/crates/rune-kit" }
+studio-ui = { path = "crates/ui" }
+
+# Cargo does not inherit Rune's patches from a dependency's workspace; they must sit here too.
+[patch.crates-io]
+winit = { path = "rune/vendor/winit" }
+sctk-adwaita = { path = "rune/vendor/sctk-adwaita" }
+parley_engine = { path = "rune/vendor/parley_engine" }
+wgpu-hal = { path = "rune/vendor/wgpu-hal" }
+naga = { path = "rune/vendor/naga" }
+accesskit_windows = { path = "rune/vendor/accesskit_windows" }
+accesskit_macos = { path = "rune/vendor/accesskit_macos" }
+accesskit_atspi_common = { path = "rune/vendor/accesskit_atspi_common" }
+accesskit_unix = { path = "rune/vendor/accesskit_unix" }
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# `rune dev` builds live-patchable apps with this profile.
+[profile.rune-hot]
+inherits = "dev"
+debug = 0
+incremental = true

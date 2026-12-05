@@ -1,0 +1,15 @@
+[package]
+name = "studio"
+description = "Browse and tune every token and component in studio-ui."
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+rune.workspace = true
+rune-kit.workspace = true
+studio-ui.workspace = true
+
+[features]
+# Live patching under `rune dev`.
+hot = ["rune/hot"]

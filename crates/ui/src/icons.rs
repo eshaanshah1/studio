@@ -1,0 +1,116 @@
+//! The icons: IBM Carbon (Apache-2.0, see `icons/LICENSE`), drawn on a 32 grid.
+
+use rune::{Color, El, Icon, el};
+
+/// The size icons are drawn at beside text and in controls: Carbon's smallest, where its lines
+/// land on whole pixels.
+pub const SIZE: f32 = 16.0;
+
+/// How much larger to draw an icon than its box so it looks the same size as the rest: Carbon
+/// draws its simplest shapes (a plus, a cross, a chevron) small in the square, which reads as
+/// tiny below 20.
+pub fn balance(i: &Icon) -> f32 {
+    match i.name {
+        "carbon-add" | "carbon-subtract" | "carbon-close" => 1.25,
+        "carbon-chevron-down" => 1.2,
+        _ => 1.0,
+    }
+}
+
+/// `i` in a `size` box, balanced (see [`balance`]), in `color`.
+pub fn balanced(i: &'static Icon, size: f32, color: Color) -> El {
+    el().size(size, size).center().child(rune::icon(i, size * balance(i)).color(color))
+}
+
+macro_rules! carbon {
+    ($name:ident, $id:literal, $body:literal) => {
+        pub static $name: Icon = Icon::svg($id, concat!(r#"<svg viewBox="0 0 32 32" fill="currentColor">"#, $body, "</svg>"));
+    };
+}
+
+carbon!(HOME, "carbon-home", r#"<path fill="currentColor" d="M16.612 2.214a1.01 1.01 0 0 0-1.242 0L1 13.419l1.243 1.572L4 13.621V26a2.004 2.004 0 0 0 2 2h20a2.004 2.004 0 0 0 2-2V13.63L29.757 15L31 13.428ZM18 26h-4v-8h4Zm2 0v-8a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v8H6V12.062l10-7.79l10 7.8V26Z"/>"#);
+carbon!(LAYERS, "carbon-layers", r#"<path fill="currentColor" d="M16 24a1 1 0 0 1-.474-.12l-13-7l.948-1.76L16 21.864l12.526-6.744l.948 1.76l-13 7A1 1 0 0 1 16 24"/><path fill="currentColor" d="M16 30a1 1 0 0 1-.474-.12l-13-7l.948-1.76L16 27.864l12.526-6.744l.948 1.76l-13 7A1 1 0 0 1 16 30m0-12a1 1 0 0 1-.474-.12l-13-7a1 1 0 0 1 0-1.76l13-7a1 1 0 0 1 .948 0l13 7a1 1 0 0 1 0 1.76l-13 7A1 1 0 0 1 16 18M5.11 10L16 15.864L26.89 10L16 4.136Z"/>"#);
+carbon!(CUBE, "carbon-cube", r#"<path fill="currentColor" d="m28.504 8.136l-12-7a1 1 0 0 0-1.008 0l-12 7A1 1 0 0 0 3 9v14a1 1 0 0 0 .496.864l12 7a1 1 0 0 0 1.008 0l12-7A1 1 0 0 0 29 23V9a1 1 0 0 0-.496-.864M16 3.158L26.016 9L16 14.842L5.984 9ZM5 10.74l10 5.833V28.26L5 22.426Zm12 17.52V16.574l10-5.833v11.685Z"/>"#);
+carbon!(SEARCH, "carbon-search", r#"<path fill="currentColor" d="m29 27.586l-7.552-7.552a11.018 11.018 0 1 0-1.414 1.414L27.586 29ZM4 13a9 9 0 1 1 9 9a9.01 9.01 0 0 1-9-9"/>"#);
+carbon!(ARROW_RIGHT, "carbon-arrow-right", r#"<path fill="currentColor" d="m18 6l-1.43 1.393L24.15 15H4v2h20.15l-7.58 7.573L18 26l10-10z"/>"#);
+carbon!(ARROW_LEFT, "carbon-arrow-left", r#"<path fill="currentColor" d="m14 26l1.41-1.41L7.83 17H28v-2H7.83l7.58-7.59L14 6L4 16z"/>"#);
+carbon!(COPY, "carbon-copy", r#"<path fill="currentColor" d="M28 10v18H10V10zm0-2H10a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2"/><path fill="currentColor" d="M4 18H2V4a2 2 0 0 1 2-2h14v2H4Z"/>"#);
+carbon!(CHECKMARK, "carbon-checkmark", r#"<path fill="currentColor" d="m13 24l-9-9l1.414-1.414L13 21.171L26.586 7.586L28 9z"/>"#);
+carbon!(RETURN, "carbon-return", r#"<path fill="currentColor" d="M22 8v2c2.206 0 4 1.794 4 4s-1.794 4-4 4H10v-5l-6 6l6 6v-5h12c3.309 0 6-2.691 6-6s-2.691-6-6-6"/>"#);
+carbon!(PLAY, "carbon-play", r#"<path fill="currentColor" d="M7 28a1 1 0 0 1-1-1V5a1 1 0 0 1 1.482-.876l20 11a1 1 0 0 1 0 1.752l-20 11A1 1 0 0 1 7 28M8 6.69v18.62L24.925 16Z"/>"#);
+carbon!(PAUSE, "carbon-pause", r#"<path fill="currentColor" d="M12 8v16H8V8zm0-2H8a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2m12 2v16h-4V8zm0-2h-4a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2"/>"#);
+carbon!(LOCKED, "carbon-locked", r#"<path fill="currentColor" d="M24 14h-2V8a6 6 0 0 0-12 0v6H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V16a2 2 0 0 0-2-2M12 8a4 4 0 0 1 8 0v6h-8Zm12 20H8V16h16Z"/>"#);
+carbon!(UNLOCKED, "carbon-unlocked", r#"<path fill="currentColor" d="M24 14H12V8a4 4 0 0 1 8 0h2a6 6 0 0 0-12 0v6H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V16a2 2 0 0 0-2-2m0 14H8V16h16Z"/>"#);
+carbon!(SUBTRACT, "carbon-subtract", r#"<path fill="currentColor" d="M8 15h16v2H8z"/>"#);
+carbon!(ADD, "carbon-add", r#"<path fill="currentColor" d="M17 15V8h-2v7H8v2h7v7h2v-7h7v-2z"/>"#);
+carbon!(CLOSE, "carbon-close", r#"<path fill="currentColor" d="M17.414 16L24 9.414L22.586 8L16 14.586L9.414 8L8 9.414L14.586 16L8 22.586L9.414 24L16 17.414L22.586 24L24 22.586z"/>"#);
+carbon!(CHEVRON_DOWN, "carbon-chevron-down", r#"<path fill="currentColor" d="M16 22L6 12l1.4-1.4l8.6 8.6l8.6-8.6L26 12z"/>"#);
+
+carbon!(SCREEN, "carbon-screen", r#"<path fill="currentColor" d="M28 4H4a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h8v4H8v2h16v-2h-4v-4h8a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2M18 28h-4v-4h4Zm10-6H4V6h24Z"/>"#);
+carbon!(DOWNLOAD, "carbon-download", r#"<path fill="currentColor" d="M26 24v4H6v-4H4v4a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2v-4Zm0-10l-1.41-1.41L17 20.17V2h-2v18.17l-7.59-7.58L6 14l10 10z"/>"#);
+carbon!(RENEW, "carbon-renew", r#"<path fill="currentColor" d="M12 10H6.78A11 11 0 0 1 27 16h2A13 13 0 0 0 6 7.68V4H4v8h8Zm8 12h5.22A11 11 0 0 1 5 16H3a13 13 0 0 0 23 8.32V28h2v-8h-8Z"/>"#);
+// Source control.
+carbon!(BRANCH, "carbon-branch", r#"<path fill="currentColor" d="M20 6c0 1.859 1.28 3.41 3 3.858V14c0 1.654-1.346 3-3 3h-8c-1.13 0-2.162.391-3 1.026V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4S4 3.794 4 6c0 1.859 1.28 3.41 3 3.858v12.284c-1.72.447-3 2-3 3.858c0 2.206 1.794 4 4 4s4-1.794 4-4c0-1.858-1.28-3.41-3-3.858V22c0-1.654 1.346-3 3-3h8c2.757 0 5-2.243 5-5V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4s-4 1.794-4 4M6 6c0-1.102.897-2 2-2s2 .898 2 2c0 1.103-.897 2-2 2s-2-.897-2-2m4 20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .897 2 2M26 6c0 1.103-.897 2-2 2s-2-.897-2-2s.898-2 2-2s2 .898 2 2"/>"#);
+carbon!(COMMIT, "carbon-commit", r#"<path fill="currentColor" d="M30 15h-8.09a5.993 5.993 0 0 0-11.82 0H2v2h8.09a5.993 5.993 0 0 0 11.82 0H30Zm-14 5a4 4 0 1 1 4-4a4.005 4.005 0 0 1-4 4"/>"#);
+carbon!(MERGE, "carbon-merge", r#"<path fill="currentColor" d="M24 13c-1.858 0-3.41 1.28-3.858 3H14c-2.757 0-5-2.243-5-5V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4S4 3.794 4 6c0 1.858 1.28 3.41 3 3.858v12.284c-1.72.447-3 2-3 3.858c0 2.206 1.794 4 4 4s4-1.794 4-4c0-1.858-1.28-3.411-3-3.858V15.89A6.98 6.98 0 0 0 14 18h6.142c.447 1.72 2 3 3.858 3c2.206 0 4-1.794 4-4s-1.794-4-4-4M10 26c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .898 2 2M6 6c0-1.103.897-2 2-2s2 .897 2 2s-.897 2-2 2s-2-.897-2-2m18 13c-1.103 0-2-.897-2-2s.897-2 2-2s2 .898 2 2s-.897 2-2 2"/>"#);
+carbon!(FORK, "carbon-fork", r#"<path fill="currentColor" d="M20 6c0 1.858 1.28 3.41 3 3.858V15H9V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4S4 3.794 4 6c0 1.858 1.28 3.41 3 3.858V15c0 1.103.897 2 2 2h6v5.142c-1.72.447-3 2-3 3.858c0 2.206 1.794 4 4 4s4-1.794 4-4c0-1.858-1.28-3.41-3-3.858V17h6c1.103 0 2-.897 2-2V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4s-4 1.794-4 4M6 6c0-1.103.897-2 2-2s2 .897 2 2s-.897 2-2 2s-2-.897-2-2m12 20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .897 2 2m8-20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .897 2 2"/>"#);
+carbon!(PULL_REQUEST, "carbon-pull-request", r#"<path fill="currentColor" d="M25 22.142V9c0-2.206-1.794-4-4-4h-4.172l2.586-2.586L18 1l-5 5l5 5l1.414-1.414L16.828 7H21c1.103 0 2 .898 2 2v13.142c-1.72.447-3 2-3 3.858c0 2.206 1.794 4 4 4s4-1.794 4-4c0-1.858-1.28-3.41-3-3.858M24 28c-1.103 0-2-.897-2-2s.897-2 2-2s2 .898 2 2s-.897 2-2 2M4 6c0 1.858 1.28 3.41 3 3.858v12.284c-1.72.447-3 2-3 3.858c0 2.206 1.794 4 4 4s4-1.794 4-4c0-1.859-1.28-3.41-3-3.858V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4S4 3.794 4 6m6 20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .898 2 2m0-20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .897 2 2"/>"#);
+carbon!(COMPARE, "carbon-compare", r#"<path fill="currentColor" d="M28 6H18V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h10v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2M4 15h6.17l-2.58 2.59L9 19l5-5l-5-5l-1.41 1.41L10.17 13H4V4h12v20H4Zm12 13v-2a2 2 0 0 0 2-2V8h10v9h-6.17l2.58-2.59L23 13l-5 5l5 5l1.41-1.41L21.83 19H28v9Z"/>"#);
+carbon!(FILE_DIFF, "carbon-file-diff", r#"<path fill="currentColor" d="M29 30h-8v-2h8zm-11 0H8c-1.103 0-2-.897-2-2V4c0-1.103.897-2 2-2h10a1 1 0 0 1 .707.293l7 7A1 1 0 0 1 26 10v6h-2v-4h-6c-1.103 0-2-.897-2-2V4H8v24h10zm0-25.586V10h5.586zM26 26h-2v-3h-3v-2h3v-3h2v3h3v2h-3z"/>"#);
+carbon!(GIT_REPO, "carbon-git-repo", r#"<path fill="currentColor" d="M27 2H8C5.79 2 4 3.79 4 6v17c0 2.21 1.79 4 4 4h1v-2H8c-1.1 0-2-.9-2-2s.9-2 2-2h18v4h-8v2h9c.55 0 1-.45 1-1V3c0-.55-.45-1-1-1m-1 17H8c-.73 0-1.41.2-2 .54V6c0-1.1.9-2 2-2h18zm-15 4h5v7l-2.5-2l-2.5 2z"/>"#);
+carbon!(REPO_SOURCE_CODE, "carbon-repo-source-code", r#"<path fill="currentColor" d="m23.6 21.4l3.6 3.6l-3.6 3.6L25 30l5-5l-5-5zm-3.2 0L16.8 25l3.6 3.6L19 30l-5-5l5-5z"/><path fill="currentColor" d="M28 8H16l-3.4-3.4c-.4-.4-.9-.6-1.4-.6H4c-1.1 0-2 .9-2 2v20c0 1.1.9 2 2 2h7v-2H4V6h7.2l3.4 3.4l.6.6H28v8h2v-8c0-1.1-.9-2-2-2"/>"#);
+carbon!(TAG, "carbon-tag", r#"<path fill="currentColor" d="M10 14a4 4 0 1 1 4-4a4.005 4.005 0 0 1-4 4m0-6a2 2 0 1 0 1.998 2.004A2 2 0 0 0 10 8"/><path fill="currentColor" d="M16.644 29.415L2.586 15.355A2 2 0 0 1 2 13.942V4a2 2 0 0 1 2-2h9.941a2 2 0 0 1 1.414.586l14.06 14.058a2 2 0 0 1 0 2.828l-9.943 9.943a2 2 0 0 1-2.828 0M4 4v9.942L18.058 28L28 18.058L13.942 4Z"/>"#);
+carbon!(VERSION, "carbon-version", r#"<path fill="currentColor" d="M16 2v2h10v15h2V4a2 2 0 0 0-2-2Z"/><path fill="currentColor" d="M11 7v2h10v15h2V9a2 2 0 0 0-2-2Z"/><path fill="currentColor" d="M6 12h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V14a2 2 0 0 1 2-2m10 2l-10-.001V28h10Z"/>"#);
+carbon!(HISTORY, "carbon-history", r#"<path fill="currentColor" d="m18.312 29.81l-.329-1.973A11.954 11.954 0 0 0 28 16c0-6.617-5.383-12-12-12S4 9.383 4 16H2C2 8.28 8.28 2 16 2s14 6.28 14 14a13.95 13.95 0 0 1-11.688 13.81m-4.758-.024a13.9 13.9 0 0 1-4.577-1.672l1.004-1.73a11.9 11.9 0 0 0 3.92 1.433zM5.293 25.02a14 14 0 0 1-2.435-4.184l1.877-.691a12 12 0 0 0 2.087 3.586zm15.266-3.047L15 16.414V7h2v8.586l4.973 4.973z"/>"#);
+carbon!(UNDO, "carbon-undo", r#"<path fill="currentColor" d="M20 10H7.815l3.587-3.586L10 5l-6 6l6 6l1.402-1.415L7.818 12H20a6 6 0 0 1 0 12h-8v2h8a8 8 0 0 0 0-16"/>"#);
+carbon!(REDO, "carbon-redo", r#"<path fill="currentColor" d="M12 10h12.185l-3.587-3.586L22 5l6 6l-6 6l-1.402-1.415L24.182 12H12a6 6 0 0 0 0 12h8v2h-8a8 8 0 0 1 0-16"/>"#);
+carbon!(CODE, "carbon-code", r#"<path fill="currentColor" d="m31 16l-7 7l-1.41-1.41L28.17 16l-5.58-5.59L24 9zM1 16l7-7l1.41 1.41L3.83 16l5.58 5.59L8 23zm11.42 9.484L17.64 6l1.932.517L14.352 26z"/>"#);
+carbon!(TERMINAL, "carbon-terminal", r#"<path fill="currentColor" d="M26 4.01H6a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2v-20a2 2 0 0 0-2-2m0 2v4H6v-4Zm-20 20v-14h20v14Z"/><path fill="currentColor" d="m10.76 16.18l2.82 2.83l-2.82 2.83l1.41 1.41l4.24-4.24l-4.24-4.24z"/>"#);
+carbon!(LOGO_GIT, "carbon-logo-git", r#"<path fill="currentColor" d="M29.524 14.802L17.202 2.524a1.76 1.76 0 0 0-2.504 0L12.193 5.02L15.4 8.214c.801-.3 1.603 0 2.204.499c.6.599.801 1.398.5 2.196l3.106 3.095c.802-.3 1.603 0 2.204.499c.802.798.802 2.196 0 2.994c-.801.799-2.204.799-3.005 0a2.17 2.17 0 0 1-.501-2.296l-2.905-2.894v7.586c1.102.5 1.502 1.797 1.001 2.895c-.1.2-.2.4-.4.599c-.802.799-2.204.799-3.006 0s-.801-2.196 0-2.995c.2-.2.401-.4.702-.499v-7.686c-.3-.1-.501-.3-.702-.5a2.17 2.17 0 0 1-.5-2.295L10.89 6.218l-8.415 8.484c-.701.7-.701 1.797 0 2.596l12.222 12.178a1.76 1.76 0 0 0 2.504 0l12.222-12.178c.701-.7.701-1.797 0-2.596"/>"#);
+carbon!(LOGO_GITHUB, "carbon-logo-github", r#"<path fill="currentColor" fill-rule="evenodd" d="M16 2a14 14 0 0 0-4.43 27.28c.7.13 1-.3 1-.67v-2.38c-3.89.84-4.71-1.88-4.71-1.88a3.7 3.7 0 0 0-1.62-2.05c-1.27-.86.1-.85.1-.85a2.94 2.94 0 0 1 2.14 1.45a3 3 0 0 0 4.08 1.16a2.93 2.93 0 0 1 .88-1.87c-3.1-.36-6.37-1.56-6.37-6.92a5.4 5.4 0 0 1 1.44-3.76a5 5 0 0 1 .14-3.7s1.17-.38 3.85 1.43a13.3 13.3 0 0 1 7 0c2.67-1.81 3.84-1.43 3.84-1.43a5 5 0 0 1 .14 3.7a5.4 5.4 0 0 1 1.44 3.76c0 5.38-3.27 6.56-6.39 6.91a3.33 3.33 0 0 1 .95 2.59v3.84c0 .46.25.81 1 .67A14 14 0 0 0 16 2"/>"#);
+
+/// Every icon, by name, for the Studio.
+pub static ALL: [(&str, &Icon); 20] = [
+    ("home", &HOME),
+    ("layers", &LAYERS),
+    ("cube", &CUBE),
+    ("search", &SEARCH),
+    ("arrow-right", &ARROW_RIGHT),
+    ("arrow-left", &ARROW_LEFT),
+    ("copy", &COPY),
+    ("checkmark", &CHECKMARK),
+    ("return", &RETURN),
+    ("play", &PLAY),
+    ("pause", &PAUSE),
+    ("locked", &LOCKED),
+    ("unlocked", &UNLOCKED),
+    ("subtract", &SUBTRACT),
+    ("add", &ADD),
+    ("close", &CLOSE),
+    ("chevron-down", &CHEVRON_DOWN),
+    ("screen", &SCREEN),
+    ("download", &DOWNLOAD),
+    ("renew", &RENEW),
+];
+
+/// The source-control icons, by name, for the Studio.
+pub static GIT: [(&str, &Icon); 18] = [
+    ("branch", &BRANCH),
+    ("commit", &COMMIT),
+    ("merge", &MERGE),
+    ("fork", &FORK),
+    ("pull-request", &PULL_REQUEST),
+    ("compare", &COMPARE),
+    ("file-diff", &FILE_DIFF),
+    ("git-repo", &GIT_REPO),
+    ("repo-source-code", &REPO_SOURCE_CODE),
+    ("tag", &TAG),
+    ("version", &VERSION),
+    ("history", &HISTORY),
+    ("undo", &UNDO),
+    ("redo", &REDO),
+    ("code", &CODE),
+    ("terminal", &TERMINAL),
+    ("logo-git", &LOGO_GIT),
+    ("logo-github", &LOGO_GITHUB),
+];

@@ -1,0 +1,6 @@
+# Every build of this repo (the Studio window under `rune dev`, agents' builds and tests, apps
+# that build against it like Transfer) shares this one target dir, so Rune compiles once.
+[build]
+target-dir = "target"
+# Caches compiled crates across checkouts and worktrees (brew install sccache).
+rustc-wrapper = "sccache"
