@@ -1,0 +1,1 @@
+- **`rune::displays()` finds the main display while the displays sleep on macOS.** winit lists only active displays, none while they sleep or the screen is locked, so `displays()`, the `run_windows` factory's list, overlays placed on a `DisplayTarget` and the check of a reopened window's saved position found no display at all; they now fall back to the primary display.
