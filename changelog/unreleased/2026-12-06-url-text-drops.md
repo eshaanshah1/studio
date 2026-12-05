@@ -1,0 +1,1 @@
+- **A dragged link or rich text reaches `El::on_drop_text` on macOS.** Windows now take drags carrying only a URL (`public.url`, a link from a browser) or only RTF, dropping the URL, or the rich text's characters, as text; before, AppKit never offered them to the window.
