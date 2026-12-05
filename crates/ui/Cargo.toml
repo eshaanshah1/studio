@@ -1,0 +1,10 @@
+[package]
+name = "studio-ui"
+description = "Tokens, theme and components for every app: one look, built on Rune."
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+rune.workspace = true
+rune-kit.workspace = true

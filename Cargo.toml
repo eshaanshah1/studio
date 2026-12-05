@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/ui", "apps/studio"]
+default-members = ["apps/studio"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+version = "0.1.0"
+
+[workspace.dependencies]
+# Rune is pre-release: every Rune line below (deps and patches) must share one rev.
+rune = { git = "https://github.com/anomalyco/rune", rev = "44ad1aa35e298389b464441b7138ee5fb88bfe30" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "44ad1aa35e298389b464441b7138ee5fb88bfe30" }
+studio-ui = { path = "crates/ui" }
+
+# Cargo does not inherit Rune's patches from a git dependency; they must sit here, at Rune's rev.
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "44ad1aa35e298389b464441b7138ee5fb88bfe30" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "44ad1aa35e298389b464441b7138ee5fb88bfe30" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "44ad1aa35e298389b464441b7138ee5fb88bfe30" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "44ad1aa35e298389b464441b7138ee5fb88bfe30" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "44ad1aa35e298389b464441b7138ee5fb88bfe30" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "44ad1aa35e298389b464441b7138ee5fb88bfe30" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "44ad1aa35e298389b464441b7138ee5fb88bfe30" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "44ad1aa35e298389b464441b7138ee5fb88bfe30" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "44ad1aa35e298389b464441b7138ee5fb88bfe30" }
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# `rune dev` builds live-patchable apps with this profile.
+[profile.rune-hot]
+inherits = "dev"
+debug = 0
+incremental = true

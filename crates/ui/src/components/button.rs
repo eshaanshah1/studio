@@ -1,0 +1,119 @@
+//! A button: a label, an optional icon before it, and one of three weights.
+
+use rune::{Color, Cursor, El, Icon, Shadow, icon, row, text};
+
+use crate::color::{Colors, Oklch};
+use crate::{radius, space, text as ty};
+
+/// How much a button stands out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// The one main action in view: the accent, with edges that make it stand up off the page.
+    Primary,
+    /// A normal action: the surface, with the primary's edges.
+    Secondary,
+    /// An action in a toolbar or list: no fill until hovered.
+    Ghost,
+}
+
+/// The height of a button, and of the controls that sit in a row with it.
+/// Settled 2026-12-05: kept at 28 with Small labels after trying 32 and Body-size labels.
+pub const HEIGHT: f32 = 28.0;
+
+pub struct Button {
+    key: String,
+    label: String,
+    icon: Option<&'static Icon>,
+    kind: Kind,
+    icon_only: bool,
+}
+
+impl Button {
+    pub fn new(key: impl Into<String>, label: impl Into<String>) -> Button {
+        Button { key: key.into(), label: label.into(), icon: None, kind: Kind::Secondary, icon_only: false }
+    }
+
+    pub fn icon(mut self, icon: &'static Icon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// Shows only the icon; the label is still read out.
+    pub fn icon_only(mut self) -> Self {
+        self.icon_only = true;
+        self
+    }
+
+    pub fn kind(mut self, kind: Kind) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    pub fn build(self, c: &Colors) -> El {
+        let (fill, ink, hover) = match self.kind {
+            Kind::Primary => (Some(c.accent), c.on_accent, Color::TRANSPARENT),
+            Kind::Secondary => (Some(c.surface), c.text, Color::TRANSPARENT),
+            Kind::Ghost => (None, c.text, c.hover),
+        };
+        let mut b = row()
+            .key(self.key)
+            .role("button")
+            .label(self.label.clone())
+            .focusable(true)
+            .h(HEIGHT)
+            .gap(space::s1_5())
+            .center()
+            .radius(radius::md())
+            .hover(hover)
+            .cursor(Cursor::Pointer);
+        b = if self.icon_only { b.w(HEIGHT) } else { b.px(if self.icon.is_some() { space::s2() } else { space::s3() }) };
+        if let Some(f) = fill {
+            b = b.fill(f);
+        }
+        if self.kind == Kind::Primary {
+            b = primary(b, c);
+        }
+        if self.kind == Kind::Secondary {
+            b = secondary(b, c);
+        }
+        if let Some(i) = self.icon {
+            b = b.child(icon(i, 14.0).color(ink));
+        }
+        if !self.icon_only {
+            b = b.child(text(self.label).font(ty::small_strong()).color(ink));
+        }
+        b
+    }
+}
+
+/// Settled 2026-12-05 ("Edges", from Machined): the face stays the accent, flat, and the depth
+/// comes from its edges: a rim lit at the top and dark at the bottom, a highlight just inside the
+/// top, and a close shadow under it. Small corners, like the switch, and it sinks when pressed.
+fn primary(b: El, c: &Colors) -> El {
+    let a = crate::color::value("accent", c.dark);
+    b.radius(radius::sm())
+        .border_gradient(1.0, Color::WHITE.alpha(0.28), Color::BLACK.alpha(0.55))
+        .box_shadow(Shadow { y: 1.0, color: Color::WHITE.alpha(0.12), inset: true, ..Shadow::default() })
+        .shadow(2.0, 4.0, Color::BLACK.alpha(0.35))
+        .shadow(1.0, 1.0, Color::BLACK.alpha(0.3))
+        .press_offset(0.0, 1.0)
+        .press_brightness(0.92)
+        // Settled 2026-12-05: on hover the accent gets a little lighter and more saturated
+        // (chosen over lighter, darker and no change), so it never greys out.
+        .hover_fill(Oklch { l: a.l + 0.04, c: a.c + 0.04, ..a }.color())
+}
+
+/// Settled 2026-12-05: the primary's edges on the surface colour, so the two read as one family
+/// and the secondary stands up off the page without asking for attention. Light mode softens the
+/// rim and shadow, which would be harsh on a light page.
+fn secondary(b: El, c: &Colors) -> El {
+    let (lit, shade) = if c.dark { (Color::WHITE.alpha(0.14), Color::BLACK.alpha(0.55)) } else { (Color::BLACK.alpha(0.08), Color::BLACK.alpha(0.24)) };
+    b.radius(radius::sm())
+        .border_gradient(1.0, lit, shade)
+        .box_shadow(Shadow { y: 1.0, color: Color::WHITE.alpha(if c.dark { 0.06 } else { 0.8 }), inset: true, ..Shadow::default() })
+        .shadow(2.0, 4.0, Color::BLACK.alpha(if c.dark { 0.3 } else { 0.08 }))
+        .shadow(1.0, 1.0, Color::BLACK.alpha(if c.dark { 0.25 } else { 0.06 }))
+        .press_offset(0.0, 1.0)
+        .press_brightness(0.94)
+        .hover_fill(c.surface.mix(c.text, 0.05))
+}
