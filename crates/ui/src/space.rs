@@ -2,7 +2,7 @@
 //! the scale is a sign the layout wants a different step, not a new number.
 
 /// 0: set from the Studio on 2026-12-05 (was 2).
-pub const S0_5: f32 = 0.0;
+pub const S0_5: f32 = 2.0;
 /// 4
 pub const S1: f32 = 4.0;
 /// 6

@@ -28,6 +28,8 @@ pub enum Route {
     Reel,
     Foundation(&'static str),
     Story(&'static str),
+    /// A real app's screens, redesigned on the library.
+    Screen(&'static str),
 }
 
 impl Route {
@@ -35,7 +37,7 @@ impl Route {
         match self {
             Route::Home => "home",
             Route::Reel => "reel",
-            Route::Foundation(id) | Route::Story(id) => id,
+            Route::Foundation(id) | Route::Story(id) | Route::Screen(id) => id,
         }
     }
 }
@@ -60,15 +62,23 @@ pub struct Studio {
     pub reel: reel::Reel,
     /// What's typed into the Input page's field.
     pub demo: rune::TextEdit,
+    /// The Select page's live value, and whether its menu is open.
+    pub demo_choice: usize,
+    pub demo_open: bool,
     /// Token values being tried across the Studio, by `module.NAME` (see `studio_ui::live`).
     pub tuned: std::collections::BTreeMap<String, f32>,
     /// What the last Save said.
     pub tune_note: Option<String>,
+    /// The Motion page's demos: its switch, its segmented controls' choice, and which end the
+    /// springs' dots sit at.
+    pub motion_on: bool,
+    pub motion_pick: usize,
+    pub motion_side: bool,
 }
 
 impl Default for Studio {
     fn default() -> Self {
-        Studio { route: Route::Home, scheme: Scheme::Auto, combos: HashMap::new(), open_choice: None, copied: None, palette: None, reel: reel::Reel::default(), demo: rune::TextEdit::default(), tuned: Default::default(), tune_note: None }
+        Studio { route: Route::Home, scheme: Scheme::Auto, combos: HashMap::new(), open_choice: None, copied: None, palette: None, reel: reel::Reel::default(), demo: rune::TextEdit::default(), demo_choice: 1, demo_open: false, tuned: Default::default(), tune_note: None, motion_on: false, motion_pick: 0, motion_side: false }
     }
 }
 
@@ -108,6 +118,7 @@ fn view(s: &Studio, cx: &mut Cx<Studio>) -> El {
             return frame(s, &c, col().key("main/reel").grow(1.0).h_full().min_w(0.0).child(reel::page::view(s, &c, width)));
         }
         Route::Foundation(id) => pages::foundation::view(s, &c, id),
+        Route::Screen(_) => pages::transfer::view(s, &c),
         Route::Story(id) => match nav::story(id) {
             Some(story) => pages::story::view(s, &c, &story),
             None => pages::home::view(&c),
@@ -213,6 +224,8 @@ fn main() {
             ("typography", |s| s.go(Route::Foundation("typography"))),
             ("spacing", |s| s.go(Route::Foundation("spacing"))),
             ("radii", |s| s.go(Route::Foundation("radii"))),
+            ("icons", |s| s.go(Route::Foundation("icons"))),
+            ("motion", |s| s.go(Route::Foundation("motion"))),
             ("button", |s| s.go(Route::Story("button"))),
             ("button-open", |s| {
                 s.go(Route::Story("button"));
@@ -223,7 +236,10 @@ fn main() {
                 s.combos.insert("switch", 1);
             }),
             ("segmented", |s| s.go(Route::Story("segmented"))),
+            ("card", |s| s.go(Route::Story("card"))),
             ("input", |s| s.go(Route::Story("input"))),
+            ("transfer", |s| s.go(Route::Screen("transfer"))),
+            ("select", |s| s.go(Route::Story("select"))),
             ("reel", |s| {
                 s.go(Route::Reel);
                 for _ in 0..6 {

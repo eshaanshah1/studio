@@ -1,0 +1,3 @@
+# Rune comes from the private fork, which cargo can only fetch through git (and its credentials).
+[net]
+git-fetch-with-cli = true

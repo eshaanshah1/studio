@@ -40,5 +40,5 @@ pub fn caret(c: &Colors, at: [f32; 4], shape: Shape, glide: bool) -> El {
         .size(w, height)
         .radius(if shape == Shape::Block { 2.0 } else { 1.0 })
         .fill(fill)
-        .motion(if glide { rune::tok::motion::SNAPPY } else { Spring::NONE })
+        .motion(if glide { crate::motion::control() } else { Spring::NONE })
 }

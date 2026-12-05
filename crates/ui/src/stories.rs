@@ -3,8 +3,8 @@
 use rune::{row, text};
 
 use crate::color::Colors;
-use crate::components::{Button, Kind, Look, input, card, segmented, switch};
-use crate::story::{Control, Story};
+use crate::components::{Button, Kind, Look, Trigger, input, select, card, segmented, switch};
+use crate::story::{Args, Control, Story};
 use crate::{space, text as ty};
 
 fn kind(name: &str) -> Kind {
@@ -14,11 +14,6 @@ fn kind(name: &str) -> Kind {
         _ => Kind::Secondary,
     }
 }
-
-static ICON: rune::Icon = rune::Icon::svg(
-    "studio-ui-story-plus",
-    r#"<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>"#,
-);
 
 pub const BUTTON: Story = Story {
     id: "button",
@@ -34,7 +29,7 @@ pub const BUTTON: Story = Story {
     render: |a, dark| {
         let mut b = Button::new("story/button", "New palette").kind(kind(a.choice("kind")));
         if a.toggle("icon") || a.toggle("icon_only") {
-            b = b.icon(&ICON);
+            b = b.icon(&crate::icons::ADD);
         }
         if a.toggle("icon_only") {
             b = b.icon_only();
@@ -56,18 +51,23 @@ pub const BUTTON: Story = Story {
     },
 };
 
+/// The segmented control's look, by the name the Studio shows.
+pub fn segmented_look(a: &Args) -> crate::components::SegmentedLook {
+    if a.choice("look") == "Line" { crate::components::SegmentedLook::Line } else { crate::components::SegmentedLook::Ink }
+}
+
 pub const SEGMENTED: Story = Story {
     id: "segmented",
     title: "Segmented",
     group: "Components",
     summary: "A few options side by side, one chosen.",
-    usage: "For two to four short options that change a view at once, like an appearance or a mode. More options, or longer ones, want a menu.",
-    controls: &[Control::choice("chosen", "Chosen", &["Light", "Dark", "Auto"])],
+    usage: "For two to four short options that change a view at once, like an appearance or a mode. Ink where the control stands on its own; Line among other controls, or to switch between views like tabs. More options, or longer ones, want a menu.",
+    controls: &[Control::choice("look", "Look", &["Ink", "Line"]), Control::choice("chosen", "Chosen", &["Light", "Dark", "Auto"])],
     render: |a, dark| {
         let chosen = ["Light", "Dark", "Auto"].iter().position(|o| *o == a.choice("chosen")).unwrap_or(0);
-        segmented::<()>(&Colors::new(dark), "story/segmented", "Appearance", &["Light", "Dark", "Auto"], chosen, |_, _| {})
+        segmented::<()>(&Colors::new(dark), "story/segmented", "Appearance", &["Light", "Dark", "Auto"], chosen, segmented_look(a), |_, _| {})
     },
-    code: |a| format!("segmented(&c, \"scheme\", \"Appearance\", &[\"Light\", \"Dark\", \"Auto\"], /* {} */ chosen, |s: &mut App, i| ..)", a.choice("chosen")),
+    code: |a| format!("segmented(&c, \"scheme\", \"Appearance\", &[\"Light\", \"Dark\", \"Auto\"], /* {} */ chosen, SegmentedLook::{},\n    |s: &mut App, i| ..)", a.choice("chosen"), a.choice("look")),
 };
 
 pub const SWITCH: Story = Story {
@@ -96,7 +96,7 @@ pub const CARD: Story = Story {
             .child(text("Colour, type, spacing and radii: the tokens everything is built from.").font(ty::body()).color(c.text_muted).w_full().wrap())
             .child(row().pt(space::s1()).child(text("4 pages").font(ty::small()).color(c.text_faint)))
     },
-    code: |_| "card(&c, \"foundations\")\n    .child(text(\"Foundations\").font(text::HEADING).color(c.text))".into(),
+    code: |_| "card(&c, \"foundations\")\n    .child(text(\"Foundations\").font(text::heading()).color(c.text))".into(),
 };
 
 /// The input's looks, by the names the Studio shows.
@@ -128,8 +128,30 @@ pub const INPUT: Story = Story {
     },
 };
 
+/// The select's trigger, by the name the Studio shows.
+pub fn select_look(a: &Args) -> Trigger {
+    if a.choice("trigger") == "Ghost" { Trigger::Ghost } else { Trigger::Edges }
+}
+
+pub const SELECT: Story = Story {
+    id: "select",
+    title: "Select",
+    group: "Components",
+    summary: "One value from a list: the chosen one shows, the rest open in a menu.",
+    usage: "For a choice among more options than a segmented control holds, or where the choice is set once and left. The Properties panel on this page uses it.",
+    controls: &[Control::choice("trigger", "Trigger", &["Edges", "Ghost"]), Control::toggle("open", "Open")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        select::<()>(&c, "story/select", "Size", &["Small", "Medium", "Large"], 1, a.toggle("open"), select_look(a), |_| {}, |_, _| {})
+    },
+    code: |a| {
+        let t = select_look(a);
+        format!("select(&c, \"size\", \"Size\", &[\"Small\", \"Medium\", \"Large\"], s.size, s.size_open, Trigger::{t:?},\n    |s: &mut App| s.size_open = !s.size_open,\n    |s: &mut App, i| {{ s.size = i; s.size_open = false }})")
+    },
+};
+
 /// Every component's story, in sidebar order.
 pub fn all() -> Vec<Story> {
-    vec![BUTTON, INPUT, SEGMENTED, SWITCH, CARD]
+    vec![BUTTON, INPUT, SELECT, SEGMENTED, SWITCH, CARD]
 }
 

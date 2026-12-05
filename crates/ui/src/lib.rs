@@ -5,7 +5,9 @@
 
 pub mod color;
 pub mod components;
+pub mod icons;
 pub mod live;
+pub mod motion;
 pub mod radius;
 pub mod space;
 pub mod stories;

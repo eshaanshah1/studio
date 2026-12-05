@@ -1,6 +1,6 @@
 //! The overview: a banner, then one card per section.
 
-use rune::{Color, Cursor, El, Shape, canvas_with, col, el, icon, row, text};
+use rune::{Color, Cursor, El, Shape, canvas_with, col, el, row, text};
 
 use crate::chrome::{C, ty};
 use crate::nav::{self, Section};
@@ -88,8 +88,8 @@ fn card(c: &C, section: Section) -> El {
                 .w_full()
                 .justify_between()
                 .center_y()
-                .child(icon(section.icon, 18.0).color(c.text))
-                .child(icon(&icons::ARROW_RIGHT, 14.0).color(c.text_muted).group_opacity(0.5, 1.0)),
+                .child(studio_ui::icons::balanced(section.icon, 20.0, c.text))
+                .child(studio_ui::icons::balanced(&icons::ARROW_RIGHT, studio_ui::icons::SIZE, c.text_muted).group_opacity(0.5, 1.0)),
         )
         .child(text(section.title).font(ty::heading()).color(c.text).mt(space::s1_5()))
         .child(text(section.blurb).font(ty::body()).color(c.text_muted).w_full().wrap())
