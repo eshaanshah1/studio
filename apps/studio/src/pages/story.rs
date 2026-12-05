@@ -1,30 +1,20 @@
 //! A component page: the chosen combination on a stage, a Properties panel to change it, a strip
 //! of every combination under the stage, and when to use it.
 
-use rune::{Cursor, El, col, el, icon, row, text};
+use rune::{Cursor, El, col, el, row, text};
 use studio_ui::story::{Args, Control, Story};
 
 use crate::chrome::{C, ty};
 use crate::{Route, Studio, icons, widgets};
-use studio_ui::{space, radius};
+use studio_ui::{radius, space};
 
 pub fn view(s: &Studio, c: &C, story: &Story) -> El {
     let combo = s.combo(story.id) % story.combinations();
     let args = Args::new(story, combo);
 
-    // The Input page's field is live: what's typed goes into the Studio.
-    let shown = if story.id == "input" {
-        let look = studio_ui::stories::look(args.choice("look"));
-        // With a drawn caret (see `main::view`), the field's own is hidden.
-        let drawn = args.choice("caret") != "System";
-        studio_ui::components::input(c, "story/input", &s.demo, "Palette name", look, |f| {
-            let f = f.on_edit(|s: &mut Studio| &mut s.demo);
-            if drawn { f.caret_color(rune::Color::TRANSPARENT) } else { f }
-        })
-        .w(240.0)
-    } else {
-        (story.render)(&args, c.dark)
-    };
+    // Stories are drawn without an app behind them, so their own handlers must never run: a
+    // story's preview is inert, and the pages whose component needs real state draw it live.
+    let shown = live(s, c, story, &args).unwrap_or_else(|| (story.render)(&args, c.dark).inert());
     let stage = widgets::stage(c, "stage", 340.0, shown);
     let workbench = row()
         .key("workbench")
@@ -43,7 +33,12 @@ pub fn view(s: &Studio, c: &C, story: &Story) -> El {
         .child(widgets::section(c, "Usage", Some(story.usage)))
         .child(widgets::code_block(s, c, "usage", None, (story.code)(&Args::new(story, 0))));
 
-    col().w_full().gap(space::s8()).child(widgets::header(c, Route::Story(story.id), story.title, story.summary)).child(workbench).child(usage)
+    col()
+        .w_full()
+        .gap(space::s8())
+        .child(widgets::header(c, Route::Story(story.id), story.title, story.summary))
+        .child(workbench)
+        .child(usage)
 }
 
 /// The first control's values, small, under the stage: a button's kinds, a switch off and on.
@@ -60,7 +55,13 @@ fn strip(c: &C, story: &Story, combo: usize) -> El {
         let on = v == current;
         let caption = match *first {
             Control::Choice { options, .. } => options[v].to_owned(),
-            Control::Toggle { label, .. } => if v == 1 { label.to_owned() } else { "Off".to_owned() },
+            Control::Toggle { label, .. } => {
+                if v == 1 {
+                    label.to_owned()
+                } else {
+                    "Off".to_owned()
+                }
+            }
         };
         // At least a fixed width so the strip reads as a row of equals, wider when the component
         // needs it: a tile never crops what it shows.
@@ -73,7 +74,7 @@ fn strip(c: &C, story: &Story, combo: usize) -> El {
             .clip_rounded(radius::lg())
             .fill(c.background)
             .border(1.0, if on { c.text_muted } else { c.border })
-            .child((story.render)(&args, c.dark));
+            .child((story.render)(&args, c.dark).inert());
         tiles = tiles.child(
             col()
                 .key(format!("combo/{v}"))
@@ -88,7 +89,13 @@ fn strip(c: &C, story: &Story, combo: usize) -> El {
                     s.open_choice = None;
                 })
                 .child(preview)
-                .child(text(caption).font(if on { ty::small_strong() } else { ty::small() }).color(if on { c.text } else { c.text_muted }).w_full().truncate()),
+                .child(
+                    text(caption)
+                        .font(if on { ty::small_strong() } else { ty::small() })
+                        .color(if on { c.text } else { c.text_muted })
+                        .w_full()
+                        .truncate(),
+                ),
         );
     }
     col().key("strip").w_full().border_sides([1.0, 0.0, 0.0, 0.0], c.border).scroll_x().child(tiles)
@@ -100,7 +107,8 @@ fn properties(s: &Studio, c: &C, story: &Story, combo: usize) -> El {
     let mut panel = col()
         .key("properties")
         .w(300.0)
-        .mx(space::s2()).my(space::s2())
+        .mx(space::s2())
+        .my(space::s2())
         .padding(space::s4())
         .gap(space::s3())
         .radius(radius::lg())
@@ -126,8 +134,7 @@ fn properties(s: &Studio, c: &C, story: &Story, combo: usize) -> El {
     let n = story.combinations();
     let step = |delta: isize, glyph, label: &'static str| {
         let to = (combo as isize + delta).rem_euclid(n as isize) as usize;
-        el()
-            .key(format!("combo-step/{label}"))
+        el().key(format!("combo-step/{label}"))
             .role("button")
             .label(label)
             .focusable(true)
@@ -140,18 +147,20 @@ fn properties(s: &Studio, c: &C, story: &Story, combo: usize) -> El {
                 s.combos.insert(id, to);
                 s.open_choice = None;
             })
-            .child(icon(glyph, 13.0).color(c.text_muted))
+            .child(studio_ui::icons::balanced(glyph, studio_ui::icons::SIZE, c.text_muted))
     };
-    panel = panel.child(prop_row(
-        c,
-        "Combination",
-        row()
-            .gap(space::s1())
-            .center_y()
-            .child(text(format!("{} of {n}", combo + 1)).font(ty::body()).color(c.text).mr(space::s1()))
-            .child(step(-1, &icons::ARROW_LEFT, "Previous"))
-            .child(step(1, &icons::ARROW_RIGHT, "Next")),
-    ));
+    if n > 1 {
+        panel = panel.child(prop_row(
+            c,
+            "Combination",
+            row()
+                .gap(space::s1())
+                .center_y()
+                .child(text(format!("{} of {n}", combo + 1)).font(ty::body()).color(c.text).mr(space::s1()))
+                .child(step(-1, &icons::ARROW_LEFT, "Previous"))
+                .child(step(1, &icons::ARROW_RIGHT, "Next")),
+        ));
+    }
     panel.child(widgets::code_block(s, c, "code", Some("Code"), (story.code)(&Args::new(story, combo))))
 }
 
@@ -165,71 +174,79 @@ fn prop_row(c: &C, label: &str, field: El) -> El {
         .child(row().grow(1.0).justify_end().child(field))
 }
 
-/// A choice: its value with a chevron; pressed, its options open beneath it.
+/// A choice in the panel: the Select component.
 fn choice(s: &Studio, c: &C, story: &Story, combo: usize, index: usize, options: &'static [&'static str], value: usize) -> El {
     let id = story.id;
     let open = s.open_choice == Some((id, index));
-    let key = story.controls[index].key();
-    let button = row()
-        .key(format!("prop/{key}"))
-        .role("button")
-        .label(story.controls[index].label())
-        .expanded(open)
-        .focusable(true)
-        .h(28.0)
-        .pl(space::s3())
-        .pr(space::s1_5())
-        .gap(space::s1_5())
-        .center_y()
-        .radius(radius::md())
-        .fill(if open { c.selected } else { rune::Color::TRANSPARENT })
-        .hover(c.hover)
-        .cursor(Cursor::Pointer)
-        .on_press(move |s: &mut Studio| s.open_choice = if open { None } else { Some((id, index)) })
-        .child(text(options[value]).font(ty::body()).color(c.text))
-        .child(icon(&icons::CHEVRON_DOWN, 13.0).color(c.text_muted));
-    if !open {
-        return button;
-    }
-    let mut list = col()
-        .key(format!("prop/{key}/options"))
-        .role("listbox")
-        .min_w(150.0)
-        .padding(space::s1())
-        .gap(1.0)
-        .radius(radius::lg())
-        .fill(c.surface)
-        .border(1.0, c.border)
-        .shadow(8.0, 24.0, c.shadow)
-        .anchored(format!("prop/{key}"), rune::Side::Bottom, rune::Align::End, 4.0)
-        .raise();
-    for (o, name) in options.iter().enumerate() {
-        let to = story.with_value(combo, index, o);
-        let on = o == value;
-        list = list.child(
-            row()
-                .key(format!("prop/{key}/{o}"))
-                .role("option")
-                .label(*name)
-                .checked(on)
-                .focusable(true)
-                .w_full()
-                .h(28.0)
-                .px(space::s2())
-                .gap(space::s2())
-                .center_y()
-                .radius(radius::sm())
-                .hover(c.hover)
-                .cursor(Cursor::Pointer)
-                .on_press(move |s: &mut Studio| {
-                    s.combos.insert(id, to);
-                    s.open_choice = None;
+    studio_ui::components::select(
+        c,
+        &format!("prop/{}", story.controls[index].key()),
+        story.controls[index].label(),
+        options,
+        value,
+        open,
+        studio_ui::components::Trigger::Ghost,
+        move |s: &mut Studio| s.open_choice = if open { None } else { Some((id, index)) },
+        move |s: &mut Studio, o| {
+            s.combos.insert(id, story_with(id, combo, index, o));
+            s.open_choice = None;
+        },
+    )
+}
+
+/// `combo` with control `index` set to `value`, for the story `id`.
+fn story_with(id: &str, combo: usize, index: usize, value: usize) -> usize {
+    crate::nav::story(id).map_or(combo, |st| st.with_value(combo, index, value))
+}
+
+/// The pages whose component needs real state draw it live, wired to the Studio.
+fn live(s: &Studio, c: &C, story: &Story, args: &Args) -> Option<El> {
+    match story.id {
+        // What's typed goes into the Studio; with a drawn caret (see `drawn_caret`), the
+        // field's own is hidden.
+        "input" => {
+            let look = studio_ui::stories::look(args.choice("look"));
+            let drawn = args.choice("caret") != "System";
+            Some(
+                studio_ui::components::input(c, "story/input", &s.demo, "Palette name", look, |f| {
+                    let f = f.on_edit(|s: &mut Studio| &mut s.demo);
+                    if drawn { f.caret_color(rune::Color::TRANSPARENT) } else { f }
                 })
-                .child(text(*name).font(ty::body()).color(c.text).grow(1.0))
-                .child(if on { icon(&icons::CHECK, 13.0).color(c.text_muted) } else { el().size(13.0, 13.0) }),
-        );
+                .w(240.0),
+            )
+        }
+        "select" => Some(studio_ui::components::select(
+            c,
+            "story/select",
+            "Size",
+            &["Small", "Medium", "Large"],
+            s.demo_choice,
+            s.demo_open || args.toggle("open"),
+            studio_ui::stories::select_look(args),
+            |s: &mut Studio| s.demo_open = !s.demo_open,
+            |s: &mut Studio, i| {
+                s.demo_choice = i;
+                s.demo_open = false;
+            },
+        )),
+        "segmented" => {
+            let id = story.id;
+            let chosen = ["Light", "Dark", "Auto"].iter().position(|o| *o == args.choice("chosen")).unwrap_or(0);
+            Some(studio_ui::components::segmented(
+                c,
+                "story/segmented",
+                "Appearance",
+                &["Light", "Dark", "Auto"],
+                chosen,
+                studio_ui::stories::segmented_look(args),
+                move |s: &mut Studio, i| {
+                    let combo = s.combo(id);
+                    s.combos.insert(id, story_with(id, combo, 1, i));
+                },
+            ))
+        }
+        _ => None,
     }
-    row().child(button).child(list)
 }
 
 /// The Input page's drawn caret, while one is being tried there: placed over the field's own,

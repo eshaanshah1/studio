@@ -2,7 +2,6 @@
 
 use rune::{Cursor, El, el};
 
-use super::MOTION;
 use crate::color::Colors;
 
 const W: f32 = 32.0;
@@ -19,7 +18,7 @@ pub fn switch(c: &Colors, key: impl Into<String>, on: bool, label: impl Into<Str
         .fill(c.thumb)
         .shadow(1.0, 2.0, c.shadow)
         .absolute(if on { W - THUMB - inset } else { inset }, inset)
-        .motion(MOTION);
+        .motion(crate::motion::control());
     el()
         .key(key.into())
         .role("switch")
@@ -29,7 +28,7 @@ pub fn switch(c: &Colors, key: impl Into<String>, on: bool, label: impl Into<Str
         .size(W, H)
         .radius(crate::radius::sm())
         .fill(if on { c.accent } else { c.control })
-        .motion(MOTION)
+        .motion(crate::motion::control())
         .cursor(Cursor::Pointer)
         .child(thumb)
 }

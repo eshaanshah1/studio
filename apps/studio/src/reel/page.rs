@@ -2,13 +2,13 @@
 //! role filled with its colour, a lock on each, a thin bar of controls above, and the history as
 //! strips below.
 
-use rune::{Align, Color, Cursor, El, col, el, icon, row, text};
+use rune::{Align, Color, Cursor, El, col, el, row, text};
 
 use super::colors::{self, Palette, ROLES};
 use super::SPEEDS;
 use crate::chrome::{C, ty};
 use crate::{Studio, icons, nav};
-use studio_ui::components::{Button, Kind, segmented};
+use studio_ui::components::{Button, Kind, SegmentedLook, segmented};
 use studio_ui::{space, radius};
 
 const THUMB: (f32, f32) = (66.0, 26.0);
@@ -30,7 +30,7 @@ pub fn view(s: &Studio, c: &C, width: f32) -> El {
 
 fn bar(s: &Studio, c: &C, dark: bool, p: &Palette) -> El {
     let r = &s.reel;
-    let mode = segmented(c, "reel/mode", "Appearance", &["Dark", "Light"], usize::from(!dark), |s: &mut Studio, i| {
+    let mode = segmented(c, "reel/mode", "Appearance", &["Dark", "Light"], usize::from(!dark), SegmentedLook::Ink, |s: &mut Studio, i| {
         s.reel.pause();
         s.reel.dark = Some(i == 0);
     });
@@ -92,7 +92,7 @@ fn columns(s: &Studio, dark: bool, p: &Palette) -> El {
             .hover(ink.alpha(0.12))
             .cursor(Cursor::Pointer)
             .on_press(move |s: &mut Studio| s.reel.toggle_lock(dark, i))
-            .child(icon(if locked { &icons::LOCK } else { &icons::UNLOCK }, 15.0).color(ink.alpha(if locked { 1.0 } else { 0.5 })));
+            .child(studio_ui::icons::balanced(if locked { &icons::LOCK } else { &icons::UNLOCK }, studio_ui::icons::SIZE, ink.alpha(if locked { 1.0 } else { 0.5 })));
         let value = v.css();
         let id = format!("reel/value/{}", role.id);
         let copied = s.copied.as_deref() == Some(id.as_str());

@@ -22,6 +22,17 @@ pub fn view(s: &Studio, c: &C, id: &'static str) -> El {
         }
         "spacing" => page.child(tuning(s, c)).child(widgets::section(c, "Scale", Some("Padding, gaps and margins, on 4 points. Bars are drawn at 3×."))).child(spacing(s, c)),
         "radii" => page.child(tuning(s, c)).child(widgets::section(c, "Steps", Some("Four corner sizes, from controls to cards. Round things use half their height."))).child(radii(s, c)),
+        "motion" => page
+            .child(widgets::section(c, "Springs", Some("Rune's springs, each with its job. Play sends every dot to the other end at once; the switch and segmented controls below move on SNAP.")))
+            .child(springs(s, c))
+            .child(motion_demo(s, c)),
+        "icons" => page
+            .child(widgets::section(c, "Set", Some("IBM Carbon, drawn on a 32 grid to pair with Plex. Its sizes are 16, 20, 24 and 32: on those its lines land on whole pixels.")))
+            .child(icon_sizes(c, "icon-sizes", &studio_ui::icons::ALL))
+            .child(widgets::section(c, "Source control", Some("Branches, commits, merges and the rest, for anything that works with git.")))
+            .child(icon_sizes(c, "icon-git", &studio_ui::icons::GIT))
+            .child(widgets::section(c, "Beside text", Some("Every icon beside text and in controls is 16. Carbon draws its simplest shapes small, so those are drawn larger to match the rest; the number is how much.")))
+            .child(icon_context(c)),
         "typography" => page.child(tuning(s, c)).child(widgets::section(c, "Roles", Some("Every piece of text uses one of these."))).child(specimen(s, c)),
         _ => {
             let empty = col()
@@ -68,14 +79,14 @@ fn stepper(c: &C, key: String, base: f32, by: f32) -> El {
             .hover(c.hover)
             .cursor(Cursor::Pointer)
             .on_press(move |s: &mut Studio| {
-                let next = (s.tuned.get(&key).copied().unwrap_or(base) + delta).clamp(0.0, 96.0);
+                let next = ((s.tuned.get(&key).copied().unwrap_or(base) + delta).clamp(0.0, 96.0) * 100.0).round() / 100.0;
                 if next == base {
                     s.tuned.remove(&key);
                 } else {
                     s.tuned.insert(key.clone(), next);
                 }
             })
-            .child(icon(glyph, 12.0).color(c.text_muted))
+            .child(studio_ui::icons::balanced(glyph, studio_ui::icons::SIZE, c.text_muted))
     };
     row().gap(space::s0_5()).child(step(-by, &icons::MINUS, "Smaller")).child(step(by, &icons::PLUS, "Larger"))
 }
@@ -158,4 +169,78 @@ fn specimen(s: &Studio, c: &C) -> El {
         })
         .collect();
     table("specimen", c, rows)
+}
+
+/// Every icon at each of Carbon's sizes.
+fn icon_sizes(c: &C, key: &str, set: &[(&str, &'static rune::Icon)]) -> El {
+    let rows = [16.0, 20.0, 24.0, 32.0]
+        .into_iter()
+        .map(|size| {
+            let mut icons = row().grow(1.0).min_w(0.0).gap(space::s3()).center_y().wrap();
+            for (_, i) in set {
+                icons = icons.child(icon(i, size).color(c.text));
+            }
+            row().py(space::s2()).child(text(format!("{size}")).font(ty::mono()).color(c.text).w(64.0)).child(icons)
+        })
+        .collect();
+    table(key, c, rows)
+}
+
+/// Icons as the components and the frame draw them now.
+fn icon_context(c: &C) -> El {
+    use studio_ui::icons as i;
+    let item = |glyph: &'static rune::Icon, label: &str, style: TextStyle, job: &str| {
+        row()
+            .child(row().w(240.0).gap(space::s2()).center_y().child(i::balanced(glyph, i::SIZE, c.text_muted)).child(text(label.to_owned()).font(style).color(c.text)))
+            .child(text(format!("{}×", i::balance(glyph))).font(ty::mono()).color(c.text_muted).w(64.0))
+            .child(text(job.to_owned()).font(ty::body()).color(c.text_muted).grow(1.0).min_w(0.0).truncate())
+    };
+    let rows = vec![
+        item(&i::HOME, "Home", ty::body(), "Sidebar"),
+        item(&i::SEARCH, "Go to a page", ty::body(), "Search field"),
+        item(&i::ADD, "New palette", ty::small_strong(), "Button"),
+        item(&i::CHEVRON_DOWN, "Medium", ty::small(), "Select"),
+        item(&i::CHECKMARK, "Medium", ty::small(), "Select menu"),
+        item(&i::COPY, "Copy", ty::small(), "Copy button"),
+        item(&i::CLOSE, "Close", ty::small(), "Dismiss"),
+    ];
+    table("icon-context", c, rows)
+}
+
+/// Controls that move on SNAP, to press.
+fn motion_demo(s: &Studio, c: &C) -> El {
+    use studio_ui::components::{SegmentedLook, segmented, switch};
+    let options = ["Light", "Dark", "Auto"];
+    let pick = |s: &mut Studio, i| s.motion_pick = i;
+    row()
+        .gap(space::s8())
+        .center_y()
+        .child(Button::new("springs/play", "Play").kind(Kind::Secondary).build(c).on_press(|s: &mut Studio| s.motion_side = !s.motion_side))
+        .child(switch(c, "motion/switch", s.motion_on, "Try it").on_press(|s: &mut Studio| s.motion_on = !s.motion_on))
+        .child(segmented(c, "motion/ink", "Try it", &options, s.motion_pick, SegmentedLook::Ink, pick))
+        .child(segmented(c, "motion/line", "Try it", &options, s.motion_pick, SegmentedLook::Line, pick))
+}
+
+/// A dot on a track for each spring; Play sends them all to the other end.
+fn springs(s: &Studio, c: &C) -> El {
+    const TRACK: f32 = 240.0;
+    const DOT: f32 = 12.0;
+    let rows = studio_ui::motion::SPRINGS
+        .iter()
+        .map(|(name, spring, job)| {
+            let dot = el()
+                .key(format!("spring/{name}/dot"))
+                .size(DOT, DOT)
+                .radius(DOT / 2.0)
+                .fill(c.text)
+                .absolute(if s.motion_side { TRACK - DOT } else { 0.0 }, 0.0)
+                .motion(*spring);
+            row()
+                .child(text(name.to_string()).font(ty::mono()).color(c.text).w(80.0))
+                .child(text(format!("{} s · {}", spring.duration, spring.bounce)).font(ty::mono()).color(c.text_muted).w(100.0))
+                .child(el().w(TRACK).h(DOT).child(el().absolute(0.0, DOT / 2.0 - 0.5).size(TRACK, 1.0).fill(c.border)).child(dot))
+                .child(text(*job).font(ty::body()).color(c.text_muted).grow(1.0).min_w(0.0).truncate())
+        })
+        .collect();
+    table("springs", c, rows)
 }

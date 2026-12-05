@@ -1,6 +1,6 @@
 //! Pieces the Studio's pages share: page headers, the dot-grid stage, code blocks, switches.
 
-use rune::{Color, Cursor, El, Shape, Tx, canvas_with, col, el, icon, row, text};
+use rune::{Color, Cursor, El, Shape, Tx, canvas_with, col, el, row, text};
 
 use crate::chrome::{C, ty};
 use crate::{Route, Studio, icons, nav};
@@ -14,7 +14,7 @@ pub fn header(c: &C, route: Route, title: &str, summary: &str) -> El {
             row()
                 .gap(space::s1_5())
                 .center_y()
-                .child(icon(glyph, 13.0).color(c.text_muted))
+                .child(studio_ui::icons::balanced(glyph, studio_ui::icons::SIZE, c.text_muted))
                 .child(text(section).font(ty::small()).color(c.text_muted)),
         );
     }
@@ -78,13 +78,14 @@ pub fn code_block(s: &Studio, c: &C, key: &str, label: Option<&str>, code: Strin
             tx.copy(to_copy.clone());
             s.copied = Some(id.clone());
         })
-        .child(icon(if copied { &icons::CHECK } else { &icons::COPY }, 12.0).color(c.text_muted))
+        .child(studio_ui::icons::balanced(if copied { &icons::CHECK } else { &icons::COPY }, studio_ui::icons::SIZE, c.text_muted))
         .child(text(if copied { "Copied" } else { "Copy" }).font(ty::small()).color(c.text_muted));
     let top = row().w_full().h(24.0).center_y().justify_between().child(match label {
         Some(l) => text(l).font(ty::small()).color(c.text_muted),
         None => el(),
     });
-    let body = text(code).font(ty::mono()).color(c.text).w_full().wrap();
+    // Code keeps its lines and indents: a long line scrolls sideways rather than wrapping.
+    let body = row().key(format!("{key}/lines")).w_full().min_w(0.0).scroll_x().child(text(code).font(ty::mono()).color(c.text));
     match label {
         Some(_) => col()
             .key(key)

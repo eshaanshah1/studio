@@ -1,11 +1,11 @@
 //! What the Studio contains (sections and their pages) and the sidebar that lists them.
 
-use rune::{Cursor, El, Icon, ScrollSpec, col, el, icon, row, text};
+use rune::{Cursor, El, Icon, ScrollSpec, col, el, row, text};
 use studio_ui::story::Story;
 
 use crate::chrome::{C, ty};
 use crate::{Route, Scheme, Studio, icons};
-use studio_ui::components::segmented_fill;
+use studio_ui::components::{SegmentedLook, segmented_fill};
 use studio_ui::{space, radius};
 
 /// A foundation page: one family of tokens. Empty until its tokens are decided.
@@ -58,6 +58,12 @@ pub fn sections() -> Vec<Section> {
             blurb: "Every component, in every state, with the code that makes it.",
             pages: stories.iter().map(|s| Route::Story(s.id)).collect(),
         },
+        Section {
+            title: "Screens",
+            icon: &studio_ui::icons::SCREEN,
+            blurb: "Real apps redesigned on the library, to find what it's missing.",
+            pages: vec![Route::Screen("transfer")],
+        },
     ]
 }
 
@@ -68,6 +74,7 @@ pub fn title(route: Route) -> &'static str {
         Route::Reel => "Reel",
         Route::Foundation(id) => FOUNDATIONS.iter().find(|f| f.id == id).map_or("?", |f| f.title),
         Route::Story(id) => story(id).map_or("?", |s| s.title),
+        Route::Screen(_) => "Transfer",
     }
 }
 
@@ -77,6 +84,7 @@ pub fn section_of(route: Route) -> Option<(&'static str, &'static Icon)> {
         Route::Home | Route::Reel => None,
         Route::Foundation(_) => Some(("Foundations", &icons::LAYERS)),
         Route::Story(_) => Some(("Components", &icons::BOX)),
+        Route::Screen(_) => Some(("Screens", &studio_ui::icons::SCREEN)),
     }
 }
 
@@ -108,7 +116,7 @@ pub fn sidebar(s: &Studio, c: &C) -> El {
                 .px(space::s2())
                 .gap(space::s2())
                 .center_y()
-                .child(icon(section.icon, 14.0).color(c.text_muted))
+                .child(studio_ui::icons::balanced(section.icon, studio_ui::icons::SIZE, c.text_muted))
                 .child(text(section.title).font(ty::small_strong()).color(c.text_muted)),
         );
         if section.pages.is_empty() {
@@ -148,7 +156,7 @@ pub fn sidebar(s: &Studio, c: &C) -> El {
         .hover(c.hover)
         .cursor(Cursor::Pointer)
         .on_press(|s: &mut Studio| s.open_palette())
-        .child(icon(&icons::SEARCH, 14.0).color(c.text_muted))
+        .child(studio_ui::icons::balanced(&icons::SEARCH, studio_ui::icons::SIZE, c.text_muted))
         .child(text("Go to a page").font(ty::body()).color(c.text_muted).grow(1.0))
         .child(text("⌘K").font(ty::small()).color(c.text_faint));
 
@@ -174,17 +182,17 @@ fn nav_row(c: &C, current: Route, route: Route, glyph: Option<&'static Icon>, in
         .label(title(route))
         .focusable(true)
         .w_full()
-        .h(30.0)
+        .h(26.0)
         .pl(if indent { 30.0 } else { 8.0 })
         .pr(space::s2())
         .gap(space::s2())
         .center_y()
-        .radius(radius::md())
+        .radius(radius::sm())
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut Studio| s.go(route));
     r = if on { r.fill(c.selected) } else { r.hover(c.hover) };
     if let Some(g) = glyph {
-        r = r.child(icon(g, 14.0).color(if on { c.text } else { c.text_muted }));
+        r = r.child(studio_ui::icons::balanced(g, studio_ui::icons::SIZE, if on { c.text } else { c.text_muted }));
     }
     r.child(text(title(route)).font(if on { ty::body_strong() } else { ty::body() }).color(c.text).truncate())
 }
@@ -192,5 +200,5 @@ fn nav_row(c: &C, current: Route, route: Route, glyph: Option<&'static Icon>, in
 fn scheme_switch(s: &Studio, c: &C) -> El {
     const ALL: [Scheme; 3] = [Scheme::Light, Scheme::Dark, Scheme::Auto];
     let chosen = ALL.iter().position(|x| *x == s.scheme).unwrap_or(2);
-    segmented_fill(c, "scheme", "Appearance", &["Light", "Dark", "Auto"], chosen, |s: &mut Studio, i| s.scheme = ALL[i])
+    segmented_fill(c, "scheme", "Appearance", &["Light", "Dark", "Auto"], chosen, SegmentedLook::Ink, |s: &mut Studio, i| s.scheme = ALL[i])
 }

@@ -7,6 +7,7 @@ pub mod card;
 pub mod caret;
 pub mod input;
 pub mod segmented;
+pub mod select;
 pub mod switch;
 
 pub use button::{Button, Kind};
@@ -14,9 +15,7 @@ pub use card::card;
 pub use caret::{Shape, caret};
 pub use input::{Look, input};
 pub use segmented::{segmented, segmented_fill};
+pub use segmented::Look as SegmentedLook;
+pub use select::{Trigger, select};
 pub use switch::switch;
 
-use rune::Spring;
-
-/// How controls move between states.
-pub const MOTION: Spring = rune::tok::motion::SNAPPY;

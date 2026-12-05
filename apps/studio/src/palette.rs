@@ -1,6 +1,6 @@
 //! ⌘K: type to filter every page, arrows to move, Return to go, Escape to close.
 
-use rune::{Cursor, El, Key, KeyEvent, col, el, icon, row, text};
+use rune::{Cursor, El, Key, KeyEvent, col, el, row, text};
 
 use crate::chrome::{C, ty};
 use crate::{Route, Studio, icons, nav};
@@ -71,7 +71,7 @@ pub fn view(p: &Palette, c: &C) -> El {
         .gap(space::s2())
         .center_y()
         .border_sides([0.0, 0.0, 1.0, 0.0], c.border)
-        .child(icon(&icons::SEARCH, 16.0).color(c.text_muted))
+        .child(studio_ui::icons::balanced(&icons::SEARCH, studio_ui::icons::SIZE, c.text_muted))
         .child(if p.query.is_empty() {
             text("Go to a page").font(ty::lead()).color(c.text_faint)
         } else {
@@ -98,7 +98,7 @@ pub fn view(p: &Palette, c: &C) -> El {
             .on_press(move |s: &mut Studio| s.go(route))
             .child(text(nav::title(route)).font(ty::body()).color(c.text).grow(1.0))
             .child(text(nav::section_of(route).map_or("", |s| s.0)).font(ty::small()).color(c.text_muted));
-        r = if on { r.fill(c.selected).child(icon(&icons::CORNER_DOWN_LEFT, 13.0).color(c.text_muted)) } else { r.hover(c.hover) };
+        r = if on { r.fill(c.selected).child(studio_ui::icons::balanced(&icons::CORNER_DOWN_LEFT, studio_ui::icons::SIZE, c.text_muted)) } else { r.hover(c.hover) };
         list = list.child(r);
     }
     let dialog = col()

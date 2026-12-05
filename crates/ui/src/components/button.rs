@@ -1,6 +1,6 @@
 //! A button: a label, an optional icon before it, and one of three weights.
 
-use rune::{Color, Cursor, El, Icon, Shadow, icon, row, text};
+use rune::{Color, Cursor, El, Icon, Shadow, row, text};
 
 use crate::color::{Colors, Oklch};
 use crate::{radius, space, text as ty};
@@ -77,7 +77,7 @@ impl Button {
             b = secondary(b, c);
         }
         if let Some(i) = self.icon {
-            b = b.child(icon(i, 14.0).color(ink));
+            b = b.child(crate::icons::balanced(i, crate::icons::SIZE, ink));
         }
         if !self.icon_only {
             b = b.child(text(self.label).font(ty::small_strong()).color(ink));
@@ -89,7 +89,7 @@ impl Button {
 /// Settled 2026-12-05 ("Edges", from Machined): the face stays the accent, flat, and the depth
 /// comes from its edges: a rim lit at the top and dark at the bottom, a highlight just inside the
 /// top, and a close shadow under it. Small corners, like the switch, and it sinks when pressed.
-fn primary(b: El, c: &Colors) -> El {
+pub(crate) fn primary(b: El, c: &Colors) -> El {
     let a = crate::color::value("accent", c.dark);
     b.radius(radius::sm())
         .border_gradient(1.0, Color::WHITE.alpha(0.28), Color::BLACK.alpha(0.55))
@@ -106,7 +106,7 @@ fn primary(b: El, c: &Colors) -> El {
 /// Settled 2026-12-05: the primary's edges on the surface colour, so the two read as one family
 /// and the secondary stands up off the page without asking for attention. Light mode softens the
 /// rim and shadow, which would be harsh on a light page.
-fn secondary(b: El, c: &Colors) -> El {
+pub(crate) fn secondary(b: El, c: &Colors) -> El {
     let (lit, shade) = if c.dark { (Color::WHITE.alpha(0.14), Color::BLACK.alpha(0.55)) } else { (Color::BLACK.alpha(0.08), Color::BLACK.alpha(0.24)) };
     b.radius(radius::sm())
         .border_gradient(1.0, lit, shade)
