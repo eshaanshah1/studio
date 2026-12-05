@@ -1,0 +1,504 @@
+use rune::{Cx, Direction, El, Env, Icon, PointerPress, Runtime, col, el, text};
+
+use crate::{Kit, Menu, MenuEntry, MenuItem, context_menu, root};
+
+static TEST_ICON: Icon = Icon {
+    name: "menu-test-icon",
+    view: 16.0,
+    body: r#"<path d="M2 8H14" stroke="currentColor"/>"#,
+};
+
+fn settled<S: 'static>(state: S, view: fn(&S, &mut Cx<S>) -> El, size: (f32, f32)) -> Runtime<S> {
+    let mut rt = Runtime::new(state, view, size, Env::new(true, 1.0));
+    rt.frame(0.0);
+    rt.settle_all();
+    rt.frame(0.0);
+    rt
+}
+
+fn find_key<S>(rt: &Runtime<S>, key: &str) -> rune::runtime::ElementInfo {
+    rt.elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some(key))
+        .unwrap_or_else(|| panic!("missing element key `{key}`"))
+}
+
+fn find_under<S>(rt: &Runtime<S>, row_key: &str, child_key: &str) -> Option<rune::runtime::ElementInfo> {
+    let prefix = format!("{}/", find_key(rt, row_key).path);
+    rt.elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some(child_key) && e.path.starts_with(&prefix))
+}
+
+fn shortcut_right<S>(rt: &Runtime<S>, row_key: &str) -> f32 {
+    let r = find_under(rt, row_key, "shortcut")
+        .unwrap_or_else(|| panic!("missing shortcut in `{row_key}`"))
+        .rect;
+    r[0] + r[2]
+}
+
+fn shortcut_left<S>(rt: &Runtime<S>, row_key: &str) -> f32 {
+    find_under(rt, row_key, "shortcut")
+        .unwrap_or_else(|| panic!("missing shortcut in `{row_key}`"))
+        .rect[0]
+}
+
+#[test]
+fn mixed_checkable_plain_and_submenu_shortcuts_align_to_one_trailing_edge() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let k = Kit::neutral(true);
+        let mut layer = Vec::new();
+        let sub = vec![MenuEntry::item(MenuItem::new("HTTP/2"))];
+        let body = Menu::new("view")
+            .trigger(text("View"))
+            .item(MenuItem::new("Select All").key("select-all").shortcut("Ctrl+A"))
+            .item(MenuItem::new("Show Hidden Files").key("hidden").shortcut("Ctrl+H").checked(true))
+            .item(MenuItem::new("Word Wrap").key("wrap").shortcut("Alt+Z").checked(false))
+            .item(MenuItem::new("Find").key("find").icon(&TEST_ICON).shortcut("Ctrl+F"))
+            .item(MenuItem::new("Format").key("format").description("Reformat file").shortcut("Ctrl+Shift+I"))
+            .item(MenuItem::new("HTTP version").key("http").shortcut("HTTP/2").submenu(sub, false))
+            .item(MenuItem::new("Refresh").key("refresh"))
+            .open(true)
+            .build(&k, &mut layer);
+        root(col().w_full().h_full().padding(16.0).child(body), layer)
+    }
+
+    let rt = settled((), view, (640.0, 480.0));
+    let row = find_key(&rt, "select-all").rect;
+    // Compact row: pr(6) + trailing slot(16) + row gap(8) = 30 pt from row right edge.
+    let expected_right = row[0] + row[2] - 30.0;
+    for key in ["select-all", "hidden", "wrap", "find", "format", "http"] {
+        let right = shortcut_right(&rt, key);
+        assert!(
+            (right - expected_right).abs() < 0.01,
+            "shortcut in `{key}` ended at x={right}, expected {expected_right}"
+        );
+    }
+
+    // Check indicator, submenu chevron slot, and plain trailing slots share the same x column.
+    let ind_x = find_under(&rt, "hidden", "indicator").unwrap().rect[0];
+    let wrap_ind_x = find_under(&rt, "wrap", "indicator").unwrap().rect[0];
+    let plain_slot_x = find_under(&rt, "select-all", "trailing-slot").unwrap().rect[0];
+    let refresh_slot_x = find_under(&rt, "refresh", "trailing-slot").unwrap().rect[0];
+    let chevron_x = find_under(&rt, "http", "chevron").unwrap().rect[0];
+    assert!((wrap_ind_x - ind_x).abs() < 0.01);
+    assert!((plain_slot_x - ind_x).abs() < 0.01);
+    assert!((refresh_slot_x - ind_x).abs() < 0.01);
+    assert!((chevron_x - ind_x).abs() < 0.01);
+}
+
+#[test]
+fn standard_appearance_and_context_menu_align_shortcuts_across_mixed_items() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let k = Kit::neutral(true);
+        let mut layer = Vec::new();
+        let std_menu = Menu::new("std")
+            .standard()
+            .trigger(text("Standard"))
+            .item(MenuItem::new("Select All").key("std-plain").shortcut("Ctrl+A"))
+            .item(MenuItem::new("Show Hidden").key("std-checked").shortcut("Ctrl+H").checked(true))
+            .item(MenuItem::new("Export").key("std-sub").shortcut("Ctrl+E").submenu(vec![MenuEntry::item(MenuItem::new("PDF"))], false))
+            .open(true)
+            .build(&k, &mut layer);
+        let ctx_menu = context_menu("ctx", el().size(200.0, 40.0), Some(PointerPress { x: 320.0, y: 20.0 }))
+            .item(MenuItem::new("Select All").key("ctx-plain").shortcut("Ctrl+A"))
+            .item(MenuItem::new("Show Hidden").key("ctx-checked").shortcut("Ctrl+H").checked(true))
+            .item(MenuItem::new("Export").key("ctx-sub").shortcut("Ctrl+E").submenu(vec![MenuEntry::item(MenuItem::new("PDF"))], false))
+            .build(&k, &mut layer);
+        root(col().w_full().h_full().padding(16.0).child(std_menu).child(ctx_menu), layer)
+    }
+
+    let rt = settled((), view, (720.0, 480.0));
+    let std_row = find_key(&rt, "std-plain").rect;
+    // Standard row: px(8) + trailing slot(16) + row gap(8) = 32 pt from row right edge.
+    let std_expected = std_row[0] + std_row[2] - 32.0;
+    for key in ["std-plain", "std-checked", "std-sub"] {
+        let right = shortcut_right(&rt, key);
+        assert!(
+            (right - std_expected).abs() < 0.01,
+            "standard shortcut in `{key}` ended at x={right}, expected {std_expected}"
+        );
+    }
+
+    let ctx_row = find_key(&rt, "ctx-plain").rect;
+    let ctx_expected = ctx_row[0] + ctx_row[2] - 30.0;
+    for key in ["ctx-plain", "ctx-checked", "ctx-sub"] {
+        let right = shortcut_right(&rt, key);
+        assert!(
+            (right - ctx_expected).abs() < 0.01,
+            "context menu shortcut in `{key}` ended at x={right}, expected {ctx_expected}"
+        );
+    }
+}
+
+#[test]
+fn plain_menu_without_checks_or_submenus_reserves_no_trailing_slot() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let k = Kit::neutral(true);
+        let mut layer = Vec::new();
+        let body = Menu::new("edit")
+            .trigger(text("Edit"))
+            .item(MenuItem::new("Cut").key("cut").shortcut("Ctrl+X"))
+            .item(MenuItem::new("Copy").key("copy").shortcut("Ctrl+C"))
+            .item(MenuItem::new("Paste").key("paste").shortcut("Ctrl+V"))
+            .open(true)
+            .build(&k, &mut layer);
+        root(col().w_full().h_full().padding(16.0).child(body), layer)
+    }
+
+    let rt = settled((), view, (480.0, 320.0));
+    let row = find_key(&rt, "cut").rect;
+    let expected_right = row[0] + row[2] - 6.0;
+    for key in ["cut", "copy", "paste"] {
+        assert!(find_under(&rt, key, "trailing-slot").is_none(), "plain menu must not add trailing-slot to `{key}`");
+        let right = shortcut_right(&rt, key);
+        assert!(
+            (right - expected_right).abs() < 0.01,
+            "plain shortcut in `{key}` ended at x={right}, expected {expected_right}"
+        );
+    }
+}
+
+#[test]
+fn nested_submenu_computes_its_own_trailing_slots_independently() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let k = Kit::neutral(true);
+        let mut layer = Vec::new();
+        let plain_sub = vec![
+            MenuEntry::item(MenuItem::new("PDF").key("sub-pdf").shortcut("Ctrl+1")),
+            MenuEntry::item(MenuItem::new("PNG").key("sub-png").shortcut("Ctrl+2")),
+        ];
+        let mixed_sub = vec![
+            MenuEntry::item(MenuItem::new("HTTP/1.1").key("sub-h1").shortcut("1").checked(true)),
+            MenuEntry::item(MenuItem::new("HTTP/2").key("sub-h2").shortcut("2")),
+        ];
+        let body = Menu::new("file")
+            .trigger(text("File"))
+            .item(MenuItem::new("Save").key("save").shortcut("Ctrl+S"))
+            .item(MenuItem::new("Export").key("export").shortcut("Ctrl+E").submenu(plain_sub, true))
+            .item(MenuItem::new("Protocol").key("proto").submenu(mixed_sub, true))
+            .open(true)
+            .build(&k, &mut layer);
+        root(col().w_full().h_full().padding(16.0).child(body), layer)
+    }
+
+    let rt = settled((), view, (800.0, 480.0));
+    // Parent menu reserves 1 trailing slot for its submenu chevrons.
+    let save_row = find_key(&rt, "save").rect;
+    let parent_expected = save_row[0] + save_row[2] - 30.0;
+    assert!((shortcut_right(&rt, "save") - parent_expected).abs() < 0.01);
+    assert!((shortcut_right(&rt, "export") - parent_expected).abs() < 0.01);
+
+    // Plain submenu reserves 0 trailing slots.
+    let pdf_row = find_key(&rt, "sub-pdf").rect;
+    let plain_sub_expected = pdf_row[0] + pdf_row[2] - 6.0;
+    assert!(find_under(&rt, "sub-pdf", "trailing-slot").is_none());
+    assert!((shortcut_right(&rt, "sub-pdf") - plain_sub_expected).abs() < 0.01);
+    assert!((shortcut_right(&rt, "sub-png") - plain_sub_expected).abs() < 0.01);
+
+    // Mixed submenu reserves 1 trailing slot for its checked item.
+    let h1_row = find_key(&rt, "sub-h1").rect;
+    let mixed_sub_expected = h1_row[0] + h1_row[2] - 30.0;
+    assert!((shortcut_right(&rt, "sub-h1") - mixed_sub_expected).abs() < 0.01);
+    assert!((shortcut_right(&rt, "sub-h2") - mixed_sub_expected).abs() < 0.01);
+}
+
+#[test]
+fn rtl_menu_aligns_shortcuts_at_physical_left_trailing_edge() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let k = Kit::neutral(true);
+        let mut layer = Vec::new();
+        let sub = vec![MenuEntry::item(MenuItem::new("Sub"))];
+        let body = Menu::new("rtl-view")
+            .trigger(text("View"))
+            .item(MenuItem::new("Select All").key("select-all").shortcut("Ctrl+A"))
+            .item(MenuItem::new("Show Hidden").key("hidden").shortcut("Ctrl+H").checked(true))
+            .item(MenuItem::new("Find").key("find").icon(&TEST_ICON).shortcut("Ctrl+F"))
+            .item(MenuItem::new("More").key("more").shortcut("Ctrl+M").submenu(sub, false))
+            .open(true)
+            .build(&k, &mut layer);
+        root(col().w_full().h_full().padding(16.0).child(body), layer).dir(Direction::Rtl)
+    }
+
+    let rt = settled((), view, (640.0, 480.0));
+    let expected_left = shortcut_left(&rt, "hidden");
+    for key in ["select-all", "hidden", "find", "more"] {
+        let left = shortcut_left(&rt, key);
+        assert!(
+            (left - expected_left).abs() < 0.01,
+            "RTL shortcut in `{key}` started at x={left}, expected {expected_left}"
+        );
+    }
+}
+
+#[test]
+fn item_with_both_check_and_submenu_reserves_two_trailing_columns() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let k = Kit::neutral(true);
+        let mut layer = Vec::new();
+        let body = Menu::new("both")
+            .trigger(text("Menu"))
+            .item(MenuItem::new("Both").key("both-item").shortcut("Ctrl+1").checked(true).submenu(vec![MenuEntry::item(MenuItem::new("Option"))], false))
+            .item(MenuItem::new("Checked").key("checked-item").shortcut("Ctrl+2").checked(false))
+            .item(MenuItem::new("Submenu").key("sub-item").shortcut("Ctrl+3").submenu(vec![MenuEntry::item(MenuItem::new("Option"))], false))
+            .item(MenuItem::new("Plain").key("plain-item").shortcut("Ctrl+4"))
+            .open(true)
+            .build(&k, &mut layer);
+        root(col().w_full().h_full().padding(16.0).child(body), layer)
+    }
+
+    let rt = settled((), view, (640.0, 480.0));
+    let row = find_key(&rt, "both-item").rect;
+    // pr(6) + chevron(16) + gap(8) + indicator(16) + gap(8) = 54 pt from row right edge.
+    let expected_right = row[0] + row[2] - 54.0;
+    for key in ["both-item", "checked-item", "sub-item", "plain-item"] {
+        let right = shortcut_right(&rt, key);
+        assert!(
+            (right - expected_right).abs() < 0.01,
+            "two-column shortcut in `{key}` ended at x={right}, expected {expected_right}"
+        );
+    }
+}
+
+#[test]
+fn narrow_clamped_menu_keeps_shortcuts_aligned_when_labels_truncate() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let k = Kit::neutral(true);
+        let mut layer = Vec::new();
+        let body = Menu::new("narrow")
+            .trigger(text("View"))
+            .item(
+                MenuItem::new("A very long plain menu item label that must truncate inside a narrow window")
+                    .key("long-plain")
+                    .shortcut("Ctrl+A"),
+            )
+            .item(MenuItem::new("Show Hidden").key("hidden").shortcut("Ctrl+H").checked(true))
+            .open(true)
+            .build(&k, &mut layer);
+        root(col().w_full().h_full().padding(8.0).child(body), layer)
+    }
+
+    let rt = settled((), view, (210.0, 300.0));
+    let long_label = find_under(&rt, "long-plain", "label").unwrap();
+    assert!(long_label.text_cut, "long plain label should truncate in a narrow window");
+    let plain_right = shortcut_right(&rt, "long-plain");
+    let checked_right = shortcut_right(&rt, "hidden");
+    assert!(
+        (plain_right - checked_right).abs() < 0.01,
+        "truncated plain shortcut ({plain_right}) must align with checked shortcut ({checked_right})"
+    );
+}
+
+#[test]
+fn split_build_trigger_and_overlay_escape_clipped_memo_panel_and_close_submenus() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    use rune::{Key, KeyEvent, Mods};
+    use serde_json::Value;
+    use crate::Button;
+
+    fn find_a11y<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
+        if node.get("key").and_then(Value::as_str) == Some(key) {
+            return Some(node);
+        }
+        node.get("children")
+            .and_then(Value::as_array)
+            .and_then(|kids| kids.iter().find_map(|k| find_a11y(k, key)))
+    }
+
+    fn a11y_list<'a>(node: &'a Value, field: &str) -> Vec<&'a str> {
+        node.get(field)
+            .and_then(Value::as_array)
+            .map(|arr| arr.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default()
+    }
+
+    struct App {
+        open: bool,
+        sub_open: bool,
+        picked: Vec<String>,
+        memo_builds: Rc<Cell<usize>>,
+    }
+
+    fn view(s: &App, _: &mut Cx<App>) -> El {
+        let k = Kit::neutral(true);
+        let builds = s.memo_builds.clone();
+        let open = s.open;
+        let kit_memo = k.clone();
+
+        let panel = rune::memo("menu-panel", open, move || {
+            builds.set(builds.get() + 1);
+            let btn = Button::new("Actions")
+                .on_press(|s: &mut App| s.open = !s.open)
+                .build(&kit_memo)
+                .key("actions-btn");
+            let trigger = Menu::new("actions").trigger(btn).open(open).build_trigger(&kit_memo);
+            col().key("clipped-menu-box").pt(12.0).pl(16.0).w(180.0).h(48.0).clip_soft(0.0).child(trigger)
+        });
+
+        let mut layer = Vec::new();
+        let sub = vec![MenuEntry::item(
+            MenuItem::new("Export PDF")
+                .key("export-pdf")
+                .on_select(|s: &mut App| {
+                    s.picked.push("pdf".into());
+                    s.open = false;
+                }),
+        )];
+        Menu::new("actions")
+            .label("Actions menu")
+            .open(s.open)
+            .on_close(|s: &mut App| s.open = false)
+            .item(MenuItem::new("Rename").key("rename").on_select(|s: &mut App| {
+                s.picked.push("rename".into());
+                s.open = false;
+            }))
+            .item(
+                MenuItem::new("Export")
+                    .key("export")
+                    .submenu(sub, s.sub_open)
+                    .on_submenu(|s: &mut App, o| s.sub_open = o),
+            )
+            .item(MenuItem::new("Delete").key("delete"))
+            .build_overlay(&k, &mut layer);
+
+        root(col().w_full().h_full().child(panel), layer)
+    }
+
+    let memo_builds = Rc::new(Cell::new(0));
+    let mut rt = Runtime::new(
+        App { open: false, sub_open: false, picked: Vec::new(), memo_builds: memo_builds.clone() },
+        view,
+        (480.0, 360.0),
+        Env::new(true, 1.0),
+    );
+    rt.frame(0.0);
+    assert_eq!(memo_builds.get(), 1);
+    assert!(rt.elements().iter().all(|e| e.key.as_deref() != Some("actions-menu")));
+
+    let closed_a11y = rt.accessibility_json();
+    let btn_a11y = find_a11y(&closed_a11y, "actions-btn").expect("trigger button in a11y");
+    assert_eq!(btn_a11y["hasPopup"].as_str(), Some("menu"));
+    assert_eq!(a11y_list(btn_a11y, "controls"), ["actions-menu"]);
+    assert!(a11y_list(btn_a11y, "states").contains(&"collapsed"));
+
+    // Click memoized trigger to open root-mounted menu escaping the 48 pt clipped panel.
+    let btn_rect = find_key(&rt, "actions-btn").rect;
+    rt.pointer_down(btn_rect[0] + 10.0, btn_rect[1] + 10.0);
+    rt.pointer_up(btn_rect[0] + 10.0, btn_rect[1] + 10.0);
+    rt.frame(1.0 / 60.0);
+    assert!(rt.state.open);
+    let open_builds = memo_builds.get();
+
+    let menu_el = find_key(&rt, "actions-menu");
+    assert!(menu_el.rect[1] >= btn_rect[1] + btn_rect[3] - 0.5, "menu sits below trigger");
+    assert!(menu_el.rect[1] + menu_el.rect[3] > 48.0, "menu extends past clipped panel");
+    assert!((menu_el.visible[3] - menu_el.rect[3]).abs() < 0.5, "root menu must not be clipped");
+    let open_a11y = rt.accessibility_json();
+    assert!(a11y_list(find_a11y(&open_a11y, "actions-btn").unwrap(), "states").contains(&"expanded"));
+
+    // Opening a controlled submenu inside the overlay does not rebuild the memoized trigger panel.
+    rt.update(|s, _| s.sub_open = true);
+    rt.frame(1.0 / 60.0);
+    assert_eq!(memo_builds.get(), open_builds);
+    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("export-pdf") && !e.exiting));
+
+    // Picking a root item closes controlled submenus, closes menu, and returns focus to trigger.
+    let rename = find_key(&rt, "rename").rect;
+    rt.pointer_down(rename[0] + 10.0, rename[1] + 10.0);
+    rt.pointer_up(rename[0] + 10.0, rename[1] + 10.0);
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.open);
+    assert!(!rt.state.sub_open, "selecting an item must close open controlled submenus");
+    assert_eq!(rt.state.picked, ["rename"]);
+    let focused = rt.elements().into_iter().find(|e| e.focused).and_then(|e| e.key);
+    assert_eq!(focused.as_deref(), Some("actions-btn"));
+
+    // Escape closes menu + controlled submenu and returns focus to trigger button.
+    rt.update(|s, _| {
+        s.open = true;
+        s.sub_open = true;
+    });
+    rt.frame(1.0 / 60.0);
+    rt.key(KeyEvent { key: Key::Escape, mods: Mods::default() });
+    rt.frame(1.0 / 60.0);
+    assert!(!rt.state.open);
+    assert!(!rt.state.sub_open);
+    let focused = rt.elements().into_iter().find(|e| e.focused).and_then(|e| e.key);
+    assert_eq!(focused.as_deref(), Some("actions-btn"));
+
+    // Monolithic Menu::build and split build_trigger + build_overlay emit identical a11y trees.
+    fn pair_view(split: &bool, _: &mut Cx<bool>) -> El {
+        let k = Kit::neutral(true);
+        let mut layer = Vec::new();
+        let btn = Button::new("File").build(&k).key("file-btn");
+        let trigger = if *split {
+            let t = Menu::new("file").trigger(btn).open(true).build_trigger(&k);
+            Menu::new("file")
+                .label("File")
+                .open(true)
+                .item(MenuItem::new("New"))
+                .item(MenuItem::new("Revert").disabled(true))
+                .build_overlay(&k, &mut layer);
+            t
+        } else {
+            Menu::new("file")
+                .label("File")
+                .trigger(btn)
+                .open(true)
+                .item(MenuItem::new("New"))
+                .item(MenuItem::new("Revert").disabled(true))
+                .build(&k, &mut layer)
+        };
+        root(col().w_full().h_full().child(trigger), layer)
+    }
+    let mut mono = Runtime::new(false, pair_view, (400.0, 300.0), Env::new(true, 1.0));
+    mono.frame(0.0);
+    let mut split = Runtime::new(true, pair_view, (400.0, 300.0), Env::new(true, 1.0));
+    split.frame(0.0);
+    assert_eq!(split.accessibility_json(), mono.accessibility_json());
+}
+
+#[test]
+fn split_context_menu_leaves_trigger_unannotated_and_anchors_to_point() {
+    use serde_json::Value;
+
+    fn find_a11y<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
+        if node.get("key").and_then(Value::as_str) == Some(key) {
+            return Some(node);
+        }
+        node.get("children")
+            .and_then(Value::as_array)
+            .and_then(|kids| kids.iter().find_map(|k| find_a11y(k, key)))
+    }
+
+    fn view(point: &Option<PointerPress>, _: &mut Cx<Option<PointerPress>>) -> El {
+        let k = Kit::neutral(true);
+        let area = el().key("canvas-area").role("button").label("Canvas").size(240.0, 160.0);
+        let trigger = context_menu("ctx", area, *point).build_trigger(&k);
+        let bare = Menu::new("bare").build_trigger(&k);
+        let mut layer = Vec::new();
+        context_menu("ctx", el(), *point)
+            .item(MenuItem::new("Copy").key("ctx-copy"))
+            .on_close(|p: &mut Option<PointerPress>| *p = None)
+            .build_overlay(&k, &mut layer);
+        root(col().w_full().h_full().child(trigger).child(bare), layer)
+    }
+
+    let mut rt = Runtime::new(None, view, (480.0, 320.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    assert!(rt.elements().iter().any(|e| e.key.as_deref() == Some("bare-trigger")));
+    assert!(rt.elements().iter().all(|e| e.key.as_deref() != Some("ctx-menu")));
+    let closed_tree = rt.accessibility_json();
+    let closed_area = find_a11y(&closed_tree, "canvas-area").expect("canvas in a11y");
+    assert!(closed_area.get("hasPopup").is_none());
+    assert!(closed_area.get("controls").is_none());
+
+    rt.update(|p, _| *p = Some(PointerPress { x: 140.0, y: 90.0 }));
+    rt.frame(1.0 / 60.0);
+    let open_tree = rt.accessibility_json();
+    let open_area = find_a11y(&open_tree, "canvas-area").expect("canvas in a11y");
+    assert!(open_area.get("hasPopup").is_none(), "context menu trigger must stay unannotated");
+    let menu_rect = find_key(&rt, "ctx-menu").rect;
+    assert!((menu_rect[0] - 140.0).abs() < 1.0 && (menu_rect[1] - 90.0).abs() < 1.0, "menu_rect={menu_rect:?}");
+}
