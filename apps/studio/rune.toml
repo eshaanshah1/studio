@@ -1,0 +1,5 @@
+[dev]
+# Edits to these patch the running Studio in place; anything else rebuilds and relaunches it.
+patch = ["src/**/*.rs"]
+features = []
+bin = "studio"
