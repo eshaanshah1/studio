@@ -1,0 +1,1 @@
+- **`rune dev --mode hot` relaunches without "file is empty".** It builds through a `target` link inside its mirror, so `dx` packs the project's dependencies into its fat link instead of an empty `libdeps-*.a` that the next launch force-loaded and failed on; empty archives left by older runs are deleted before each launch.
