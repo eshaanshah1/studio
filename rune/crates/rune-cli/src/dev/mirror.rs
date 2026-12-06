@@ -623,6 +623,14 @@ fn compute_workspace_overrides(
     Ok(overrides)
 }
 
+/// The mirror's copy of the project's Cargo workspace root: the workspace `dx` resolves when it
+/// builds from the mirror.
+pub fn mirror_workspace_root(mirror_dir: &Path, crate_key: &str, snapshot: &Snapshot) -> PathBuf {
+    let key = find_staged_workspace_key(crate_key, snapshot);
+    let root = key.as_deref().and_then(|k| k.strip_suffix("/Cargo.toml")).unwrap_or(crate_key);
+    join_posix(mirror_dir, root)
+}
+
 fn find_staged_workspace_key(crate_key: &str, snapshot: &Snapshot) -> Option<String> {
     let mut cur = crate_key.to_string();
     loop {
