@@ -9,9 +9,11 @@ use std::time::Duration;
 
 use crate::CliError;
 use crate::config::ResolvedDevConfig;
+use crate::dev::fat_link::{remove_empty_fat_archives, target_in_mirror};
 use crate::dev::fingerprint::{clear_manifest_fingerprints, is_manifest_change};
 use crate::dev::mirror::{
     atomic_write, default_target_dir_for, discover_layout, join_posix, mirror_dir_for,
+    mirror_workspace_root,
     sync_generated_lockfile, sync_mirror, touch_bin_entries,
 };
 use crate::dev::proc::ChildGuard;
@@ -413,6 +415,11 @@ where
             cfg.bin.as_deref(),
         )?;
 
+        // `dx` packs only rlibs under the workspace it builds (the mirror) into its fat link.
+        let mirror_workspace = mirror_workspace_root(&mirror_dir, &layout.crate_key, &baseline);
+        let build_dir = target_in_mirror(&mirror_workspace, &target_dir);
+        remove_empty_fat_archives(&build_dir, HOT_PROFILE_NAME);
+
         let dx_cwd = join_posix(&mirror_dir, &layout.crate_key);
         let stdin_is_tty = std::io::stdin().is_terminal();
         let stdout_is_tty = std::io::stdout().is_terminal();
@@ -425,7 +432,7 @@ where
             .env("RUSTC_WRAPPER", "")
             .env("CARGO_INCREMENTAL", "1")
             .env("CARGO_BUILD_JOBS", cfg.jobs.to_string())
-            .env("CARGO_TARGET_DIR", &target_dir)
+            .env("CARGO_TARGET_DIR", &build_dir)
             .env("RUNE_DEV_GUARDED", "1")
             .env("RUNE_HOT", "1");
         if let Some(h) = &handoff {

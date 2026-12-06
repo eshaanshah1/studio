@@ -1,5 +1,6 @@
 //! Cross-platform `rune dev` orchestration: guarded hot patching and watch-and-restart fallback.
 
+pub mod fat_link;
 pub mod fingerprint;
 pub mod hot;
 pub mod mirror;
