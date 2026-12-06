@@ -1,0 +1,59 @@
+# Builds Studio.app on macOS and publishes it as a GitHub release. Run it from the Actions tab.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 0.1.0 (blank: the workspace version in Cargo.toml)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    env:
+      # .cargo/config.toml uses sccache locally; the runner builds without it.
+      CARGO_BUILD_RUSTC_WRAPPER: ""
+      VERSION_INPUT: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: Version
+        id: v
+        run: |
+          v="${VERSION_INPUT:-$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)}"
+          echo "version=${v#v}" >> "$GITHUB_OUTPUT"
+      - name: Build
+        run: cargo build --release -p studio
+      - name: Bundle Studio.app
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          app=build/Studio.app
+          mkdir -p "$app/Contents/MacOS"
+          cp target/release/studio "$app/Contents/MacOS/Studio"
+          cat > "$app/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>Studio</string>
+            <key>CFBundleExecutable</key><string>Studio</string>
+            <key>CFBundleIdentifier</key><string>com.eshaanshah1.studio</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>$VERSION</string>
+            <key>CFBundleVersion</key><string>$VERSION</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          PLIST
+          codesign --force --sign - "$app"
+          ditto -c -k --keepParent "$app" "Studio-$VERSION-macos-arm64.zip"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          gh release create "v$VERSION" Studio-*.zip --title "Studio $VERSION" --target "$GITHUB_SHA" --generate-notes \
+            --notes "For Apple silicon Macs. The app is signed ad hoc, not notarized: on first launch, right-click Studio.app and choose Open."
