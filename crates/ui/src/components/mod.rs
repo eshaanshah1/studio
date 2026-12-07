@@ -9,6 +9,7 @@ pub mod input;
 pub mod segmented;
 pub mod select;
 pub mod switch;
+pub mod timeline;
 
 pub use button::{Button, Kind};
 pub use card::card;
@@ -18,4 +19,5 @@ pub use segmented::{segmented, segmented_fill};
 pub use segmented::Look as SegmentedLook;
 pub use select::{Trigger, select};
 pub use switch::switch;
+pub use timeline::{Block, BlockStyle, Lane, Timeline};
 

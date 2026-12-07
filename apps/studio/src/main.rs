@@ -28,6 +28,8 @@ pub enum Route {
     Reel,
     Foundation(&'static str),
     Story(&'static str),
+    /// A larger piece built from the components (a diff, say).
+    View(&'static str),
     /// A real app's screens, redesigned on the library.
     Screen(&'static str),
 }
@@ -37,7 +39,7 @@ impl Route {
         match self {
             Route::Home => "home",
             Route::Reel => "reel",
-            Route::Foundation(id) | Route::Story(id) | Route::Screen(id) => id,
+            Route::Foundation(id) | Route::Story(id) | Route::View(id) | Route::Screen(id) => id,
         }
     }
 }
@@ -54,6 +56,12 @@ pub struct Studio {
     pub scheme: Scheme,
     /// The chosen combination on each story page, by story id.
     pub combos: HashMap<&'static str, usize>,
+    /// The hours the Cue page's zoomable timeline shows.
+    pub cue_view: (f32, f32),
+    /// The Diff page's sample change.
+    pub diff: rune_kit::diff::DiffState,
+    /// Which push of the sample change the diff shows.
+    pub diff_push: usize,
     /// The choice control whose options are showing: (story id, control index).
     pub open_choice: Option<(&'static str, usize)>,
     /// What was copied last, to say so on its button.
@@ -78,7 +86,7 @@ pub struct Studio {
 
 impl Default for Studio {
     fn default() -> Self {
-        Studio { route: Route::Home, scheme: Scheme::Auto, combos: HashMap::new(), open_choice: None, copied: None, palette: None, reel: reel::Reel::default(), demo: rune::TextEdit::default(), demo_choice: 1, demo_open: false, tuned: Default::default(), tune_note: None, motion_on: false, motion_pick: 0, motion_side: false }
+        Studio { route: Route::Home, scheme: Scheme::Auto, combos: HashMap::new(), open_choice: None, copied: None, palette: None, reel: reel::Reel::default(), demo: rune::TextEdit::default(), demo_choice: 1, demo_open: false, tuned: Default::default(), tune_note: None, motion_on: false, motion_pick: 0, motion_side: false, cue_view: (8.0, 19.0), diff: pages::diff::sample(), diff_push: 0 }
     }
 }
 
@@ -118,6 +126,8 @@ fn view(s: &Studio, cx: &mut Cx<Studio>) -> El {
             return frame(s, &c, col().key("main/reel").grow(1.0).h_full().min_w(0.0).child(reel::page::view(s, &c, width)));
         }
         Route::Foundation(id) => pages::foundation::view(s, &c, id),
+        Route::View(_) => pages::diff::view(s, &c),
+        Route::Screen("cue") => pages::cue::view(s, &c),
         Route::Screen(_) => pages::transfer::view(s, &c),
         Route::Story(id) => match nav::story(id) {
             Some(story) => pages::story::view(s, &c, &story),
@@ -237,8 +247,33 @@ fn main() {
             }),
             ("segmented", |s| s.go(Route::Story("segmented"))),
             ("card", |s| s.go(Route::Story("card"))),
+            ("timeline", |s| {
+                s.go(Route::Story("timeline"));
+                s.combos.insert("timeline", 7);
+            }),
             ("input", |s| s.go(Route::Story("input"))),
             ("transfer", |s| s.go(Route::Screen("transfer"))),
+            ("cue", |s| s.go(Route::Screen("cue"))),
+            ("diff", |s| s.go(Route::View("diff"))),
+            ("diff-split", |s| {
+                s.go(Route::View("diff"));
+                s.diff.set_mode(rune_kit::diff::DiffMode::Split);
+            }),
+            ("diff-raw", |s| {
+                s.go(Route::View("diff"));
+                s.diff.set_raw(true);
+            }),
+            ("diff-seen", |s| {
+                s.go(Route::View("diff"));
+                let ids = s.diff.run_ids();
+                s.diff.set_seen(ids);
+                s.diff_push = 1;
+                s.diff.set_files(pages::diff::files(1));
+            }),
+            ("cue-zoom", |s| {
+                s.go(Route::Screen("cue"));
+                s.cue_view = (9.75, 12.75);
+            }),
             ("select", |s| s.go(Route::Story("select"))),
             ("reel", |s| {
                 s.go(Route::Reel);

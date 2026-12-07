@@ -3,7 +3,7 @@
 use rune::{row, text};
 
 use crate::color::Colors;
-use crate::components::{Button, Kind, Look, Trigger, input, select, card, segmented, switch};
+use crate::components::{Block, BlockStyle, Button, Kind, Lane, Look, Timeline, Trigger, input, select, card, segmented, switch};
 use crate::story::{Args, Control, Story};
 use crate::{space, text as ty};
 
@@ -150,8 +150,77 @@ pub const SELECT: Story = Story {
     },
 };
 
+fn hue(c: &Colors, h: f32) -> rune::Color {
+    let i = match h as i32 {
+        60 => 0,   // clay: Lunch, Priya
+        150 => 2,  // moss: Inbox
+        250 => 3,  // teal: Work
+        _ => 4,    // plum: AI Harness, Rahul
+    };
+    c.categories[i]
+}
+
+/// The timeline story's day: a lone lane, or yours beside two people's.
+pub fn timeline_demo(c: &Colors, key: &str, people: bool, now: bool, pick: bool, markers: bool, width: f32) -> rune::El {
+    let mine = vec![
+        Block::new(9.0, 9.5, hue(c, 150.0)),
+        Block::new(10.5, 10.75, hue(c, 250.0)),
+        Block::new(11.0, 11.75, hue(c, 320.0)),
+        Block::new(13.0, 14.0, hue(c, 60.0)),
+        Block::new(14.5, 15.0, hue(c, 250.0)),
+        Block::new(16.0, 16.5, hue(c, 250.0)),
+    ];
+    let mut t = Timeline::new(key, 8.0, 19.0, width);
+    if people {
+        let busy = |a: f32, b: f32, h: f32| Block::new(a, b, hue(c, h)).style(BlockStyle::Busy);
+        t = t
+            .lane(Lane::new(mine).label("You"))
+            .lane(Lane::new(vec![busy(9.5, 10.5, 60.0), busy(14.0, 15.0, 60.0), busy(17.0, 18.0, 60.0)]).label("Priya"))
+            .lane(Lane::new(vec![busy(10.0, 12.0, 280.0), busy(16.5, 17.5, 280.0)]).label("Rahul"))
+            .free(vec![(8.0, 9.0), (12.0, 13.0), (15.0, 16.0), (18.0, 19.0)]);
+    } else {
+        t = t.lane(Lane::new(mine));
+    }
+    if now {
+        t = t.now(10.3);
+    }
+    if pick {
+        t = t.pick(12.0, 12.75);
+    }
+    t.markers(markers).build(c)
+}
+
+pub const TIMELINE: Story = Story {
+    id: "timeline",
+    title: "Timeline",
+    group: "Components",
+    summary: "Hours as lanes of blocks: a day at a glance, or several people's side by side.",
+    usage: "To show when things happen, not what they are. One lane for a day; a labelled lane per person to find a time, with their busy time hatched and the slot being picked outlined. Blocks are solid (a meeting), busy (taken), or ghost (where something would go).",
+    controls: &[Control::choice("lanes", "Lanes", &["One", "People"]), Control::toggle("now", "Now"), Control::toggle("pick", "Picking"), Control::toggle("hide", "Hide markers")],
+    render: |a, dark| timeline_demo(&Colors::new(dark), "story/timeline", a.choice("lanes") == "People", a.toggle("now"), a.toggle("pick"), !a.toggle("hide"), 300.0),
+    code: |a| {
+        let mut s = String::from("Timeline::new(\"day\", 8.0, 19.0, 360.0)\n");
+        if a.choice("lanes") == "People" {
+            s.push_str("    .lane(Lane::new(mine).label(\"You\"))\n    .lane(Lane::new(priya_busy).label(\"Priya\"))\n    .free(everyone_free)\n");
+        } else {
+            s.push_str("    .lane(Lane::new(vec![Block::new(10.5, 10.75, color), ..]))\n");
+        }
+        if a.toggle("now") {
+            s.push_str("    .now(10.3)\n");
+        }
+        if a.toggle("pick") {
+            s.push_str("    .pick(12.0, 12.75)\n");
+        }
+        if a.toggle("hide") {
+            s.push_str("    .markers(false)\n");
+        }
+        s.push_str("    .build(&c)");
+        s
+    },
+};
+
 /// Every component's story, in sidebar order.
 pub fn all() -> Vec<Story> {
-    vec![BUTTON, INPUT, SELECT, SEGMENTED, SWITCH, CARD]
+    vec![BUTTON, INPUT, SELECT, SEGMENTED, SWITCH, CARD, TIMELINE]
 }
 
