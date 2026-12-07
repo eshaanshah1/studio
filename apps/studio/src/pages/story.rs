@@ -8,13 +8,13 @@ use crate::chrome::{C, ty};
 use crate::{Route, Studio, icons, widgets};
 use studio_ui::{radius, space};
 
-pub fn view(s: &Studio, c: &C, story: &Story) -> El {
+pub fn view(s: &Studio, c: &C, story: &Story, layer: &mut Vec<El>) -> El {
     let combo = s.combo(story.id) % story.combinations();
     let args = Args::new(story, combo);
 
     // Stories are drawn without an app behind them, so their own handlers must never run: a
     // story's preview is inert, and the pages whose component needs real state draw it live.
-    let shown = live(s, c, story, &args).unwrap_or_else(|| (story.render)(&args, c.dark).inert());
+    let shown = live(s, c, story, &args, layer).unwrap_or_else(|| (story.render)(&args, c.dark).inert());
     let stage = widgets::stage(c, "stage", 340.0, shown);
     let workbench = row()
         .key("workbench")
@@ -200,7 +200,7 @@ fn story_with(id: &str, combo: usize, index: usize, value: usize) -> usize {
 }
 
 /// The pages whose component needs real state draw it live, wired to the Studio.
-fn live(s: &Studio, c: &C, story: &Story, args: &Args) -> Option<El> {
+fn live(s: &Studio, c: &C, story: &Story, args: &Args, layer: &mut Vec<El>) -> Option<El> {
     match story.id {
         // What's typed goes into the Studio; with a drawn caret (see `drawn_caret`), the
         // field's own is hidden.
@@ -214,6 +214,10 @@ fn live(s: &Studio, c: &C, story: &Story, args: &Args) -> Option<El> {
                 })
                 .w(240.0),
             )
+        }
+        "menu" => {
+            let m = studio_ui::stories::sample_menu(c, s.demo_open || args.toggle("open"), |t| t.on_press(|s: &mut Studio| s.demo_open = !s.demo_open));
+            Some(studio_ui::components::menu(c, m.on_close(|s: &mut Studio| s.demo_open = false), layer))
         }
         "select" => Some(studio_ui::components::select(
             c,

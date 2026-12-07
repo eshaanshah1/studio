@@ -120,6 +120,8 @@ fn view(s: &Studio, cx: &mut Cx<Studio>) -> El {
     };
     let c = C::new(dark);
     studio_ui::live::set(&s.tuned);
+    // Menus and other overlays a page opens, mounted at the root so nothing clips them.
+    let mut layer = Vec::new();
     let page = match s.route {
         Route::Home => pages::home::view(&c),
         // The reel is a workspace: it fills the window rather than scrolling as a page.
@@ -133,7 +135,7 @@ fn view(s: &Studio, cx: &mut Cx<Studio>) -> El {
         Route::Screen("cue") => pages::cue::view(s, &c),
         Route::Screen(_) => pages::transfer::view(s, &c),
         Route::Story(id) => match nav::story(id) {
-            Some(story) => pages::story::view(s, &c, &story),
+            Some(story) => pages::story::view(s, &c, &story, &mut layer),
             None => pages::home::view(&c),
         },
     };
@@ -145,7 +147,7 @@ fn view(s: &Studio, cx: &mut Cx<Studio>) -> El {
         .min_h(0.0)
         .scroll(rune::ScrollSpec::default())
         .child(col().w_full().max_w(1180.0).px(space::s10()).pt(space::s10()).pb(space::s16()).gap(space::s8()).child(page));
-    let root = frame(s, &c, main);
+    let root = frame(s, &c, main).children(layer);
     match pages::story::drawn_caret(s, &c, cx) {
         Some(caret) => root.child(caret),
         None => root,
@@ -255,6 +257,10 @@ fn main() {
                 s.combos.insert("timeline", 7);
             }),
             ("input", |s| s.go(Route::Story("input"))),
+            ("menu-open", |s| {
+                s.go(Route::Story("menu"));
+                s.demo_open = true;
+            }),
             // Ghost with icons, open.
             ("select-icons", |s| {
                 s.go(Route::Story("select"));

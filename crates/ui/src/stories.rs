@@ -1,9 +1,9 @@
 //! The components' stories, for the Studio.
 
-use rune::{row, text};
+use rune::{El, row, text};
 
 use crate::color::Colors;
-use crate::components::{Block, BlockStyle, Button, Choice, Kind, Lane, Look, Timeline, Trigger, input, select, card, segmented, switch};
+use crate::components::{Block, BlockStyle, Button, Choice, Kind, Lane, Look, Menu, MenuItem, Timeline, Trigger, input, menu, select, card, segmented, switch};
 use crate::story::{Args, Control, Story};
 use crate::{space, text as ty};
 
@@ -161,6 +161,42 @@ pub const SELECT: Story = Story {
     },
 };
 
+/// The menu story's sample: what a chat message's "more" button might hold.
+/// `press` adds what opens it to the trigger.
+pub fn sample_menu(c: &Colors, open: bool, press: impl FnOnce(El) -> El) -> Menu {
+    let trigger = press(Button::new("story/menu/more", "More").icon(&crate::icons::MORE).icon_only().kind(Kind::Ghost).build(c));
+    Menu::new("story/menu")
+        .label("Message")
+        .trigger(trigger)
+        .open(open)
+        .item(MenuItem::new("Copy").icon(&crate::icons::COPY).shortcut("⌘C"))
+        .item(MenuItem::new("Copy link").icon(&crate::icons::LINK).shortcut("⇧⌘C"))
+        .item(MenuItem::new("Retry").icon(&crate::icons::RENEW))
+        .separator()
+        .item(MenuItem::new("Show tools").checked(true))
+        .item(MenuItem::new("Show times").checked(false))
+        .separator()
+        .item(MenuItem::new("Delete").icon(&crate::icons::TRASH).danger(true))
+}
+
+pub const MENU: Story = Story {
+    id: "menu",
+    title: "Menu",
+    group: "Components",
+    summary: "Actions behind a button: icons, shortcuts, checks, sections and submenus.",
+    usage: "For actions that don't each earn a button: a message's More, an Attach with several sources. It opens on whichever side has room and takes the keyboard while open.",
+    controls: &[Control::toggle("open", "Open")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        // The live stage opens it; a still shows only the trigger.
+        let _ = a;
+        menu(&c, sample_menu(&c, false, |t| t), &mut Vec::new())
+    },
+    code: |_| {
+        "// `layer` is mounted at the app's root.\nmenu(&c, Menu::new(\"more\")\n    .trigger(more_button)\n    .open(s.more_open)\n    .on_close(|s: &mut App| s.more_open = false)\n    .item(MenuItem::new(\"Copy\").icon(&icons::COPY).shortcut(\"⌘C\").on_select(copy))\n    .separator()\n    .item(MenuItem::new(\"Delete\").icon(&icons::TRASH).danger(true).on_select(delete)), &mut layer)".to_owned()
+    },
+};
+
 fn hue(c: &Colors, h: f32) -> rune::Color {
     let i = match h as i32 {
         60 => 0,   // clay: Lunch, Priya
@@ -232,6 +268,6 @@ pub const TIMELINE: Story = Story {
 
 /// Every component's story, in sidebar order.
 pub fn all() -> Vec<Story> {
-    vec![BUTTON, INPUT, SELECT, SEGMENTED, SWITCH, CARD, TIMELINE]
+    vec![BUTTON, INPUT, SELECT, MENU, SEGMENTED, SWITCH, CARD, TIMELINE]
 }
 
