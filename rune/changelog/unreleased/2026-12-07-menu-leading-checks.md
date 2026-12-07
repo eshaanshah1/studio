@@ -1,0 +1,1 @@
+- rune-kit: `Menu::leading_checks(true)` draws checks before the label, in the icon's column, as macOS menus do; while any row has a check or an icon, every row keeps that column so all labels start on one edge.

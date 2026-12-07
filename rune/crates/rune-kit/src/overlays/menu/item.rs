@@ -240,12 +240,18 @@ impl MenuItem {
 
     /// Number of 16 pt trailing accessory columns this item occupies (check indicator and/or
     /// submenu chevron).
-    pub(super) fn trailing_slots(&self) -> u8 {
-        u8::from(self.checked.is_some()) + u8::from(self.sub.is_some())
+    pub(super) fn trailing_slots(&self, leading_checks: bool) -> u8 {
+        u8::from(self.checked.is_some() && !leading_checks) + u8::from(self.sub.is_some())
+    }
+
+    /// Whether this row puts something in a leading check-and-icon column.
+    pub(super) fn wants_lead_column(&self) -> bool {
+        self.icon.is_some() || self.checked.is_some()
     }
 
     pub(super) fn build(self, k: &Kit, style: MenuStyle, fallback_key: String, row_hover: Option<RowHover>, tree: &Closers, layer: &mut Vec<El>) -> El {
-        let MenuStyle { standard, look, trailing_slots } = style;
+        let MenuStyle { standard, look, trailing_slots, lead_column } = style;
+        let leading = look.leading_checks;
         let key = self.key.unwrap_or(fallback_key);
         let a11y_name = self.a11y_label.unwrap_or_else(|| self.label.clone());
         let c = &k.c;
@@ -267,14 +273,23 @@ impl MenuItem {
         if let Some(l) = self.lead {
             content = content.child(l);
         }
+        let icon_ink = if danger {
+            c.danger.fg
+        } else if standard {
+            c.std_icon
+        } else {
+            c.icon_base
+        };
+        // The leading column: the check (on or off), else the icon, else an empty slot.
+        let leading_check = self.checked.filter(|_| leading);
+        if let Some(on) = leading_check {
+            let mark = icon(k.glyph.check_small, 14.0).color(icon_ink).opacity(if on { 1.0 } else { 0.0 });
+            content = content.child(el().key("indicator").size(14.0, 14.0).center().child(mark));
+        } else if lead_column && self.icon.is_none() {
+            content = content.child(el().key("lead-slot").size(14.0, 14.0));
+        }
         if let Some(i) = self.icon {
-            content = content.child(icon(i, 14.0).key("icon").color(if danger {
-                c.danger.fg
-            } else if standard {
-                c.std_icon
-            } else {
-                c.icon_base
-            }));
+            content = content.child(icon(i, 14.0).key("icon").color(icon_ink));
         }
         let label = text(self.label).key("label").font(font).color(ink).truncate();
         content = match &self.description {
@@ -323,7 +338,7 @@ impl MenuItem {
             // One highlight for pointer and keys, landing at once like NSMenu's.
             e = e.focus_highlight(hover);
         }
-        let has_checked = self.checked.is_some();
+        let has_checked = self.checked.is_some() && !leading;
         let has_sub = self.sub.is_some();
         e = e.child(content);
         if self.shortcut.is_some() || self.badge.is_some() || has_checked || has_sub || trailing_slots > 0 {
@@ -347,7 +362,7 @@ impl MenuItem {
                     .child(text(b).font(TextStyle { line_height: 11.0, ..k.ty.small_medium }).color(c.text_muted)),
             );
         }
-        if let Some(on) = self.checked {
+        if let Some(on) = self.checked.filter(|_| !leading) {
             let mark = icon(k.glyph.check_small, 14.0)
                 .color(if standard { c.std_icon } else { c.icon_base })
                 .opacity(if on { 1.0 } else { 0.0 });

@@ -174,6 +174,8 @@ struct Look {
     border: Option<f32>,
     backdrop_blur: Option<f32>,
     surface_fill: Option<Color>,
+    /// [`Menu::leading_checks`].
+    leading_checks: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -181,6 +183,8 @@ struct MenuStyle {
     standard: bool,
     look: Look,
     trailing_slots: u8,
+    /// Every row starts with a 14 point column for its check or icon, so labels line up.
+    lead_column: bool,
 }
 
 impl Menu {
@@ -313,6 +317,22 @@ impl Menu {
     /// ```
     pub fn surface_fill(mut self, fill: Color) -> Self {
         self.look.surface_fill = Some(fill);
+        self
+    }
+    /// Draws checks before the label, in the icon's column, as macOS menus do, instead of in a
+    /// column at the trailing end. While any row has a check or an icon, every row keeps that
+    /// column (empty if it has neither), so all labels start on one edge. Propagates to open
+    /// submenus.
+    ///
+    /// ```
+    /// # use rune_kit::{Menu, MenuItem};
+    /// let _menu = Menu::new("view")
+    ///     .leading_checks(true)
+    ///     .item(MenuItem::new("Show tools").checked(true))
+    ///     .item(MenuItem::new("Copy"));
+    /// ```
+    pub fn leading_checks(mut self, on: bool) -> Self {
+        self.look.leading_checks = on;
         self
     }
     pub fn group_label(mut self, l: impl Into<String>) -> Self {
@@ -505,16 +525,18 @@ impl Menu {
             .entries
             .iter()
             .filter_map(|e| match e {
-                MenuEntry::Item(item) => Some(item.trailing_slots()),
+                MenuEntry::Item(item) => Some(item.trailing_slots(look.leading_checks)),
                 _ => None,
             })
             .max()
             .unwrap_or(0);
+        let lead_column = look.leading_checks
+            && self.entries.iter().any(|e| matches!(e, MenuEntry::Item(item) if item.wants_lead_column()));
         for (i, entry) in self.entries.into_iter().enumerate() {
             list = list.child(match entry {
                 MenuEntry::Item(item) => {
                     let hover = bind.clone().map(|bind| RowHover { bind, index: i, close: open_closers.clone() });
-                    item.build(k, MenuStyle { standard, look, trailing_slots }, format!("{}-item{i}", self.key), hover, tree, layer)
+                    item.build(k, MenuStyle { standard, look, trailing_slots, lead_column }, format!("{}-item{i}", self.key), hover, tree, layer)
                 }
                 MenuEntry::Separator => {
                     let color = if standard { c.border_weak } else { c.border_muted };

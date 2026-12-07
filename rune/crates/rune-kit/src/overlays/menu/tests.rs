@@ -502,3 +502,32 @@ fn split_context_menu_leaves_trigger_unannotated_and_anchors_to_point() {
     let menu_rect = find_key(&rt, "ctx-menu").rect;
     assert!((menu_rect[0] - 140.0).abs() < 1.0 && (menu_rect[1] - 90.0).abs() < 1.0, "menu_rect={menu_rect:?}");
 }
+
+#[test]
+fn leading_checks_sit_in_the_icon_column_and_line_up_every_label() {
+    fn view(_: &(), _: &mut Cx<()>) -> El {
+        let k = Kit::neutral(true);
+        let mut layer = Vec::new();
+        let body = Menu::new("msg")
+            .trigger(text("More"))
+            .leading_checks(true)
+            .item(MenuItem::new("Copy").key("copy").icon(&TEST_ICON).shortcut("Cmd+C"))
+            .item(MenuItem::new("Show tools").key("tools").checked(true))
+            .item(MenuItem::new("Show times").key("times").checked(false))
+            .item(MenuItem::new("Retry").key("retry"))
+            .open(true)
+            .build(&k, &mut layer);
+        root(col().w_full().h_full().padding(16.0).child(body), layer)
+    }
+
+    let rt = settled((), view, (640.0, 480.0));
+    let label_x = |row: &str| find_under(&rt, row, "label").unwrap_or_else(|| panic!("no label in `{row}`")).rect[0];
+    let copy = label_x("copy");
+    for row in ["tools", "times", "retry"] {
+        assert!((label_x(row) - copy).abs() < 0.01, "label in `{row}` starts at {}, `copy`'s at {copy}", label_x(row));
+    }
+    // The check is in the icon's column, and nothing is reserved at the trailing end for it.
+    let icon_x = find_under(&rt, "copy", "icon").unwrap().rect[0];
+    assert!((find_under(&rt, "tools", "indicator").unwrap().rect[0] - icon_x).abs() < 0.01);
+    assert!(find_under(&rt, "retry", "trailing-slot").is_none());
+}
