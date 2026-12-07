@@ -179,7 +179,7 @@ pub fn user(c: &Colors, s: &str) -> El {
         .fill(c.surface)
         .border(1.0, c.border)
         .corners([r, r, radius::sm() / 2.0, r])
-        .child(text(s.to_owned()).font(ty::body()).color(c.text).selectable(true));
+        .child(text(s.to_owned()).font(ty::body()).color(c.text).selectable(true).wrap());
     row().w_full().justify_end().child(bubble)
 }
 
