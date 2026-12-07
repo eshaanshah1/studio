@@ -35,6 +35,7 @@ carbon!(SEARCH, "carbon-search", r#"<path fill="currentColor" d="m29 27.586l-7.5
 carbon!(ARROW_RIGHT, "carbon-arrow-right", r#"<path fill="currentColor" d="m18 6l-1.43 1.393L24.15 15H4v2h20.15l-7.58 7.573L18 26l10-10z"/>"#);
 carbon!(ARROW_LEFT, "carbon-arrow-left", r#"<path fill="currentColor" d="m14 26l1.41-1.41L7.83 17H28v-2H7.83l7.58-7.59L14 6L4 16z"/>"#);
 carbon!(ARROW_UP, "carbon-arrow-up", r#"<path d="M16 4 6 14 7.41 15.41 15 7.83 15 28 17 28 17 7.83 24.59 15.41 26 14 16 4z"/>"#);
+carbon!(USER, "carbon-user", r#"<path d="M16,4a5,5,0,1,1-5,5,5,5,0,0,1,5-5m0-2a7,7,0,1,0,7,7A7,7,0,0,0,16,2Z"/><path d="M26,30H24V25a5,5,0,0,0-5-5H13a5,5,0,0,0-5,5v5H6V25a7,7,0,0,1,7-7h6a7,7,0,0,1,7,7Z"/>"#);
 carbon!(LINK, "carbon-link", r#"<path d="M29.25,6.76a6,6,0,0,0-8.5,0l1.42,1.42a4,4,0,1,1,5.67,5.67l-8,8a4,4,0,1,1-5.67-5.66l1.41-1.42-1.41-1.42-1.42,1.42a6,6,0,0,0,0,8.5A6,6,0,0,0,17,25a6,6,0,0,0,4.27-1.76l8-8A6,6,0,0,0,29.25,6.76Z"/><path d="M4.19,24.82a4,4,0,0,1,0-5.67l8-8a4,4,0,0,1,5.67,0A3.94,3.94,0,0,1,19,14a4,4,0,0,1-1.17,2.85L15.71,19l1.42,1.42,2.12-2.12a6,6,0,0,0-8.51-8.51l-8,8a6,6,0,0,0,0,8.51A6,6,0,0,0,7,28a6.07,6.07,0,0,0,4.28-1.76L9.86,24.82A4,4,0,0,1,4.19,24.82Z"/>"#);
 carbon!(COPY, "carbon-copy", r#"<path fill="currentColor" d="M28 10v18H10V10zm0-2H10a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2"/><path fill="currentColor" d="M4 18H2V4a2 2 0 0 1 2-2h14v2H4Z"/>"#);
 carbon!(CHECKMARK, "carbon-checkmark", r#"<path fill="currentColor" d="m13 24l-9-9l1.414-1.414L13 21.171L26.586 7.586L28 9z"/>"#);
@@ -82,7 +83,7 @@ carbon!(LOGO_GIT, "carbon-logo-git", r#"<path fill="currentColor" d="M29.524 14.
 carbon!(LOGO_GITHUB, "carbon-logo-github", r#"<path fill="currentColor" fill-rule="evenodd" d="M16 2a14 14 0 0 0-4.43 27.28c.7.13 1-.3 1-.67v-2.38c-3.89.84-4.71-1.88-4.71-1.88a3.7 3.7 0 0 0-1.62-2.05c-1.27-.86.1-.85.1-.85a2.94 2.94 0 0 1 2.14 1.45a3 3 0 0 0 4.08 1.16a2.93 2.93 0 0 1 .88-1.87c-3.1-.36-6.37-1.56-6.37-6.92a5.4 5.4 0 0 1 1.44-3.76a5 5 0 0 1 .14-3.7s1.17-.38 3.85 1.43a13.3 13.3 0 0 1 7 0c2.67-1.81 3.84-1.43 3.84-1.43a5 5 0 0 1 .14 3.7a5.4 5.4 0 0 1 1.44 3.76c0 5.38-3.27 6.56-6.39 6.91a3.33 3.33 0 0 1 .95 2.59v3.84c0 .46.25.81 1 .67A14 14 0 0 0 16 2"/>"#);
 
 /// Every icon, by name, for the Studio.
-pub static ALL: [(&str, &Icon); 31] = [
+pub static ALL: [(&str, &Icon); 32] = [
     ("home", &HOME),
     ("layers", &LAYERS),
     ("cube", &CUBE),
@@ -110,6 +111,7 @@ pub static ALL: [(&str, &Icon); 31] = [
     ("location", &LOCATION),
     ("settings", &SETTINGS),
     ("time", &TIME),
+    ("user", &USER),
     ("user-multiple", &USERS),
     ("more", &MORE),
     ("launch", &LAUNCH),

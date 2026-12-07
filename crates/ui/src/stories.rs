@@ -3,7 +3,7 @@
 use rune::{El, row, text};
 
 use crate::color::Colors;
-use crate::components::{Block, BlockStyle, Button, Choice, Kind, Lane, Look, Menu, MenuItem, Timeline, Trigger, input, menu, select, card, segmented, switch};
+use crate::components::{Block, BlockStyle, Button, Chip, Choice, Kind, Lane, Look, Menu, MenuItem, Timeline, Trigger, input, menu, select, card, segmented, switch};
 use crate::story::{Args, Control, Story};
 use crate::{space, text as ty};
 
@@ -179,6 +179,28 @@ pub fn sample_menu(c: &Colors, open: bool, press: impl FnOnce(El) -> El) -> Menu
         .item(MenuItem::new("Delete").icon(&crate::icons::TRASH).danger(true))
 }
 
+pub const CHIP: Story = Story {
+    id: "chip",
+    title: "Chip",
+    group: "Components",
+    summary: "A value you press to change: a day, a time, a person. Quiet until the pointer is on it.",
+    usage: "For the properties of a thing being made or edited, one row per kind with the icon on the first chip, so the icon labels the row. Pressing one usually opens a menu of choices.",
+    controls: &[Control::toggle("icon", "Icon"), Control::toggle("muted", "Muted")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        let mut first = Chip::new("story/chip/day", "Tomorrow").muted(a.toggle("muted"));
+        if a.toggle("icon") {
+            first = first.icon(&crate::icons::CALENDAR);
+        }
+        row().gap(space::s0_5()).child(first.build(&c)).child(Chip::new("story/chip/time", "4:00 – 4:30 PM").build(&c))
+    },
+    code: |a| {
+        let icon = if a.toggle("icon") { ".icon(&icons::CALENDAR)" } else { "" };
+        let muted = if a.toggle("muted") { ".muted(true)" } else { "" };
+        format!("row()\n    .child(Chip::new(\"day\", \"Tomorrow\"){icon}{muted}.build(&c).on_press_tx(day_menu))\n    .child(Chip::new(\"time\", \"4:00 – 4:30 PM\").build(&c).on_press_tx(time_menu))")
+    },
+};
+
 pub const MENU: Story = Story {
     id: "menu",
     title: "Menu",
@@ -268,6 +290,6 @@ pub const TIMELINE: Story = Story {
 
 /// Every component's story, in sidebar order.
 pub fn all() -> Vec<Story> {
-    vec![BUTTON, INPUT, SELECT, MENU, SEGMENTED, SWITCH, CARD, TIMELINE]
+    vec![BUTTON, INPUT, SELECT, MENU, CHIP, SEGMENTED, SWITCH, CARD, TIMELINE]
 }
 

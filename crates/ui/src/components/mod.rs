@@ -4,6 +4,7 @@
 
 pub mod button;
 pub mod card;
+pub mod chip;
 pub mod caret;
 pub mod input;
 pub mod segmented;
@@ -14,6 +15,7 @@ pub mod timeline;
 
 pub use button::{Button, Kind};
 pub use card::card;
+pub use chip::Chip;
 pub use caret::{Shape, caret};
 pub use input::{Look, input};
 pub use segmented::{segmented, segmented_fill};
