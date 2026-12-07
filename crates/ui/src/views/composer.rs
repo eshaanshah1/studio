@@ -23,12 +23,13 @@ pub struct Composer {
     tools: Vec<El>,
     note: Option<String>,
     busy: bool,
+    ready: bool,
     field: Option<Box<dyn FnOnce(El) -> El>>,
 }
 
 impl Composer {
     pub fn new(key: impl Into<String>) -> Composer {
-        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), note: None, busy: false, field: None }
+        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), note: None, busy: false, ready: false, field: None }
     }
 
     /// Shown while the field is empty, and its name for assistive tech.
@@ -56,6 +57,13 @@ impl Composer {
         self
     }
 
+    /// Something besides the text is ready to send (a picture, a file), so Send works with the
+    /// field empty.
+    pub fn ready(mut self, on: bool) -> Self {
+        self.ready = on;
+        self
+    }
+
     /// While the agent works, Send becomes Stop.
     pub fn busy(mut self, on: bool) -> Self {
         self.busy = on;
@@ -77,10 +85,11 @@ impl Composer {
         let access = Rc::new(access);
         let send = Rc::new(send);
         // Return and Send both send, and only when there's something to.
+        let ready = self.ready;
         let go = {
             let (access, send) = (access.clone(), send.clone());
             move |s: &mut S, tx: &mut Tx| {
-                if !access(s).text.trim().is_empty() {
+                if ready || !access(s).text.trim().is_empty() {
                     send(s, tx)
                 }
             }
@@ -102,7 +111,7 @@ impl Composer {
             None => field,
         };
 
-        let empty = edit.text.trim().is_empty();
+        let empty = !self.ready && edit.text.trim().is_empty();
         let button = row()
             .key("send")
             .size(BUTTON, BUTTON)
