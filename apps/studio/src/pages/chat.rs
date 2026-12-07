@@ -1,10 +1,10 @@
 //! Chat: a conversation with an agent, with something of every kind in it.
 
-use rune::{El, Tx, col};
-use studio_ui::radius;
-use studio_ui::space;
-use studio_ui::icons;
+use rune::{El, TextEdit, Tx, col};
+use studio_ui::components::select::{Trigger, select};
 use studio_ui::views::chat::{Item, Kind, Turn, chat};
+use studio_ui::views::composer::{Composer, tool};
+use studio_ui::{icons, radius, space};
 
 use crate::chrome::C;
 use crate::{Route, Studio, widgets};
@@ -40,6 +40,19 @@ fn sample() -> Vec<Turn> {
     ]
 }
 
+/// The composer under the sample: what's typed, what's been sent, and whether the agent is on it.
+#[derive(Default)]
+pub struct Draft {
+    pub edit: TextEdit,
+    pub sent: Vec<String>,
+    pub busy: bool,
+    pub model: usize,
+    pub mode: usize,
+}
+
+const MODELS: [&str; 3] = ["Opus 5.5", "Sonnet 5.5", "Haiku 5.5"];
+const MODES: [&str; 2] = ["Plan", "Edit"];
+
 /// The sample with each message's actions, "Copied" on the one just pressed.
 fn turns(s: &Studio) -> Vec<Turn> {
     sample()
@@ -54,7 +67,38 @@ fn turns(s: &Studio) -> Vec<Turn> {
             let t = t.below(Item::action("copy", if done("copy") { &icons::CHECKMARK } else { &icons::COPY }, if done("copy") { "Copied" } else { "Copy" }));
             t.below(Item::action("link", if done("link") { &icons::CHECKMARK } else { &icons::LINK }, if done("link") { "Link copied" } else { "Copy link" }))
         })
+        .chain(s.chat.sent.iter().map(|m| Turn::user(m.clone())))
         .collect()
+}
+
+fn composer(s: &Studio, c: &C) -> El {
+    let d = &s.chat;
+    let open = |i| s.open_choice == Some(("chat", i));
+    let toggle = |i| move |s: &mut Studio| s.open_choice = if s.open_choice == Some(("chat", i)) { None } else { Some(("chat", i)) };
+    Composer::new("chat/composer")
+        .placeholder("Ask for a change")
+        .tool(tool(c, "chat/attach", &icons::ADD, "Attach"))
+        .tool(select(c, "chat/model", "Model", &MODELS, d.model, open(0), Trigger::Ghost, toggle(0), |s: &mut Studio, i| {
+            s.chat.model = i;
+            s.open_choice = None;
+        }))
+        .tool(select(c, "chat/mode", "Mode", &MODES, d.mode, open(1), Trigger::Ghost, toggle(1), |s: &mut Studio, i| {
+            s.chat.mode = i;
+            s.open_choice = None;
+        }))
+        .note(if d.busy { "Working…" } else { "⏎ send · ⇧⏎ new line" })
+        .busy(d.busy)
+        .build(
+            c,
+            &d.edit,
+            |s: &mut Studio| &mut s.chat.edit,
+            |s: &mut Studio, _| {
+                s.chat.sent.push(s.chat.edit.text.trim().to_owned());
+                s.chat.edit.clear();
+                s.chat.busy = true;
+            },
+            |s: &mut Studio, _| s.chat.busy = false,
+        )
 }
 
 fn act(s: &mut Studio, turn: usize, id: &'static str, tx: &mut Tx) {
@@ -79,6 +123,8 @@ pub fn view(s: &Studio, c: &C) -> El {
                 .radius(radius::lg())
                 .fill(c.background)
                 .border(1.0, c.border)
-                .child(chat(c, "chat/sample", &turns(s), act)),
+                .gap(space::s6())
+                .child(chat(c, "chat/sample", &turns(s), act))
+                .child(composer(s, c)),
         )
 }

@@ -82,11 +82,13 @@ pub struct Studio {
     pub motion_on: bool,
     pub motion_pick: usize,
     pub motion_side: bool,
+    /// The Chat page's composer and what it has sent.
+    pub chat: pages::chat::Draft,
 }
 
 impl Default for Studio {
     fn default() -> Self {
-        Studio { route: Route::Home, scheme: Scheme::Auto, combos: HashMap::new(), open_choice: None, copied: None, palette: None, reel: reel::Reel::default(), demo: rune::TextEdit::default(), demo_choice: 1, demo_open: false, tuned: Default::default(), tune_note: None, motion_on: false, motion_pick: 0, motion_side: false, cue_view: (8.0, 19.0), diff: pages::diff::sample(), diff_push: 0 }
+        Studio { route: Route::Home, scheme: Scheme::Auto, combos: HashMap::new(), open_choice: None, copied: None, palette: None, reel: reel::Reel::default(), demo: rune::TextEdit::default(), demo_choice: 1, demo_open: false, tuned: Default::default(), tune_note: None, motion_on: false, motion_pick: 0, motion_side: false, cue_view: (8.0, 19.0), diff: pages::diff::sample(), diff_push: 0, chat: Default::default() }
     }
 }
 
@@ -253,6 +255,11 @@ fn main() {
                 s.combos.insert("timeline", 7);
             }),
             ("input", |s| s.go(Route::Story("input"))),
+            // Ghost with icons, open.
+            ("select-icons", |s| {
+                s.go(Route::Story("select"));
+                s.combos.insert("select", 7);
+            }),
             ("transfer", |s| s.go(Route::Screen("transfer"))),
             ("cue", |s| s.go(Route::Screen("cue"))),
             ("chat", |s| s.go(Route::View("chat"))),

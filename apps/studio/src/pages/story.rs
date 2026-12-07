@@ -218,8 +218,8 @@ fn live(s: &Studio, c: &C, story: &Story, args: &Args) -> Option<El> {
         "select" => Some(studio_ui::components::select(
             c,
             "story/select",
-            "Size",
-            &["Small", "Medium", "Large"],
+            "View",
+            &studio_ui::stories::select_options(args),
             s.demo_choice,
             s.demo_open || args.toggle("open"),
             studio_ui::stories::select_look(args),

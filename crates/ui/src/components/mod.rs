@@ -17,7 +17,7 @@ pub use caret::{Shape, caret};
 pub use input::{Look, input};
 pub use segmented::{segmented, segmented_fill};
 pub use segmented::Look as SegmentedLook;
-pub use select::{Trigger, select};
+pub use select::{AsChoice, Choice, Trigger, select};
 pub use switch::switch;
 pub use timeline::{Block, BlockStyle, Lane, Timeline};
 

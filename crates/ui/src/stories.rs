@@ -3,7 +3,7 @@
 use rune::{row, text};
 
 use crate::color::Colors;
-use crate::components::{Block, BlockStyle, Button, Kind, Lane, Look, Timeline, Trigger, input, select, card, segmented, switch};
+use crate::components::{Block, BlockStyle, Button, Choice, Kind, Lane, Look, Timeline, Trigger, input, select, card, segmented, switch};
 use crate::story::{Args, Control, Story};
 use crate::{space, text as ty};
 
@@ -133,20 +133,31 @@ pub fn select_look(a: &Args) -> Trigger {
     if a.choice("trigger") == "Ghost" { Trigger::Ghost } else { Trigger::Edges }
 }
 
+/// The select's sample options, with their icons when the story asks for them.
+pub fn select_options(a: &Args) -> [Choice<'static>; 3] {
+    let o = [("Day", &crate::icons::CALENDAR), ("Timeline", &crate::icons::TIME), ("Map", &crate::icons::LOCATION)];
+    o.map(|(l, i)| if a.toggle("icons") { Choice::new(l).icon(i) } else { Choice::new(l) })
+}
+
 pub const SELECT: Story = Story {
     id: "select",
     title: "Select",
     group: "Components",
     summary: "One value from a list: the chosen one shows, the rest open in a menu.",
     usage: "For a choice among more options than a segmented control holds, or where the choice is set once and left. The Properties panel on this page uses it.",
-    controls: &[Control::choice("trigger", "Trigger", &["Edges", "Ghost"]), Control::toggle("open", "Open")],
+    controls: &[Control::choice("trigger", "Trigger", &["Edges", "Ghost"]), Control::toggle("icons", "Icons"), Control::toggle("open", "Open")],
     render: |a, dark| {
         let c = Colors::new(dark);
-        select::<()>(&c, "story/select", "Size", &["Small", "Medium", "Large"], 1, a.toggle("open"), select_look(a), |_| {}, |_, _| {})
+        select::<()>(&c, "story/select", "View", &select_options(a), 1, a.toggle("open"), select_look(a), |_| {}, |_, _| {})
     },
     code: |a| {
         let t = select_look(a);
-        format!("select(&c, \"size\", \"Size\", &[\"Small\", \"Medium\", \"Large\"], s.size, s.size_open, Trigger::{t:?},\n    |s: &mut App| s.size_open = !s.size_open,\n    |s: &mut App, i| {{ s.size = i; s.size_open = false }})")
+        let options = if a.toggle("icons") {
+            "[Choice::new(\"Day\").icon(&icons::CALENDAR), Choice::new(\"Timeline\").icon(&icons::TIME), Choice::new(\"Map\").icon(&icons::LOCATION)]"
+        } else {
+            "[\"Day\", \"Timeline\", \"Map\"]"
+        };
+        format!("select(&c, \"view\", \"View\", &{options}, s.view, s.view_open, Trigger::{t:?},\n    |s: &mut App| s.view_open = !s.view_open,\n    |s: &mut App, i| {{ s.view = i; s.view_open = false }})")
     },
 };
 
