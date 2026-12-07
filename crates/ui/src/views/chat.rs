@@ -174,6 +174,7 @@ pub fn user(c: &Colors, s: &str) -> El {
     let bubble = col()
         .key("bubble")
         .max_w(BUBBLE_MAX)
+        .min_w(0.0)
         .px(space::s3())
         .py(space::s2())
         .fill(c.surface)
