@@ -132,6 +132,25 @@ impl DiffState {
         self.line_h.set(if h > 0.0 { h } else { LINE_H });
     }
 
+    pub(crate) fn set_end_height(&self, h: f32) {
+        self.end_h.set(h.max(0.0));
+    }
+
+    /// Show the other end of the move run `run` of `file` folds as: its fold opened, just
+    /// below the header.
+    pub fn show_move(&mut self, file: usize, run: usize, tx: &mut Tx) {
+        let Some((f, r)) = self.move_counterpart(file, run) else { return };
+        if self.collapsed(f) {
+            self.set_collapsed(f, false);
+        }
+        self.set_fold_open(f, r, true);
+        let at = Row::Fold { f: f as u32, run: r as u32 };
+        let Some(i) = self.rows.iter().position(|&x| x == at) else { return self.scroll_to_file(f, tx) };
+        self.reveal_below_header(i as u32, tx);
+        self.visible = f;
+        self.nav = Some(i as u32);
+    }
+
     pub(crate) fn view_width(&self) -> f32 {
         self.view_w.get()
     }
@@ -210,7 +229,8 @@ impl DiffState {
         match self.rows[r] {
             Row::File(_) => HEADER_H,
             Row::Note(_) => NOTE_H,
-            Row::Gap { .. } => GAP_H,
+            Row::Gap { .. } | Row::Fold { .. } => GAP_H,
+            Row::End(_) => self.end_h.get(),
             _ => self.line_h.get(),
         }
     }

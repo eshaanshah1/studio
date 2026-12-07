@@ -81,7 +81,7 @@ impl View {
                     .child(icon(glyph, 16.0).color(l.faint).group_color(l.text).absolute((w - 16.0) / 2.0, (h - 16.0) / 2.0));
                 self.bind.bind_expand(btn, f, gap, how, true)
             });
-            inner = inner.child(col().key("expand").w(w + LINE_INFO_GAP).h(GAP_H).gap(LINE_INFO_GAP).fill(l.bg).children(buttons));
+            inner = inner.child(col().key("expand").w(w + LINE_INFO_GAP).h(GAP_H).gap(LINE_INFO_GAP).fill(l.separator).children(buttons));
             // The words open the range from both ends; the pointer anywhere on the row underlines them.
             let words = self
                 .bind

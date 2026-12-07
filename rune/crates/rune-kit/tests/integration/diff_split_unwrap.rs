@@ -153,7 +153,7 @@ fn split_unwrapped_keeps_single_line_height_aligns_panes_and_reaches_horizontal_
 #[test]
 fn split_unwrapped_toggles_wrap_and_resizes_cleanly() {
     let long = "token_alpha.token_beta(token_gamma, token_delta) ".repeat(6);
-    let mut s = DiffState::new(vec![FileDiff::from_texts("toggle.rs", &format!("{long}\n"), &format!("{long}// end\n"))]);
+    let mut s = DiffState::new(vec![FileDiff::from_texts("toggle.rs", &format!("{long}\n"), &format!("{long}end()\n"))]);
     s.set_mode(DiffMode::Split);
     s.set_wrap(false);
 
