@@ -6,7 +6,7 @@
 
 use std::rc::Rc;
 
-use rune::{Cursor, El, Icon, Tx, col, row, text};
+use rune::{Cursor, El, Icon, Pixels, SurfaceFit, Tx, col, el, row, text};
 use rune_kit::{Markdown, MarkdownStyle};
 
 use crate::color::Colors;
@@ -88,11 +88,13 @@ pub struct Turn {
     pub below: Vec<Item>,
     /// Drawn faded, its rows kept clear.
     pub dimmed: bool,
+    /// Pictures sent with it, drawn over the bubble.
+    pub pictures: Vec<Pixels>,
 }
 
 impl Turn {
     fn of(kind: Kind) -> Turn {
-        Turn { kind, above: Vec::new(), below: Vec::new(), dimmed: false }
+        Turn { kind, above: Vec::new(), below: Vec::new(), dimmed: false, pictures: Vec::new() }
     }
 
     pub fn user(s: impl Into<String>) -> Turn {
@@ -119,6 +121,12 @@ impl Turn {
         self
     }
 
+    /// Pictures sent with the message, drawn over its bubble.
+    pub fn pictures(mut self, p: Vec<Pixels>) -> Turn {
+        self.pictures = p;
+        self
+    }
+
     /// Fade the message (not its rows).
     pub fn dimmed(mut self, on: bool) -> Turn {
         self.dimmed = on;
@@ -141,7 +149,7 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
     while i < turns.len() {
         let key = format!("t{i}");
         let (body, end) = match &turns[i].kind {
-            Kind::User(s) => (user(c, s), i),
+            Kind::User(s) => (user_with(c, s, &turns[i].pictures), i),
             Kind::Reply(md) => (reply(c, md), i),
             Kind::Tool { .. } => {
                 let mut tools = Vec::new();
@@ -163,6 +171,25 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
         }
         out = out.child(turn);
         i = end + 1;
+    }
+    out
+}
+
+/// How big a sent picture is drawn: a square, cropped to fill it.
+const PICTURE: f32 = 160.0;
+
+/// What the person wrote, with the pictures they sent over it at the right, side by side; with
+/// no words, the pictures alone.
+pub fn user_with(c: &Colors, s: &str, pictures: &[Pixels]) -> El {
+    if pictures.is_empty() {
+        return user(c, s);
+    }
+    let shots = row().key("pictures").gap(space::s1()).justify_end().children(pictures.iter().enumerate().map(|(i, p)| {
+        el().key(format!("p{i}")).size(PICTURE, PICTURE).radius(radius::lg()).clip_rounded(radius::lg()).border(1.0, c.border).pixels_fit(p, SurfaceFit::Fill)
+    }));
+    let mut out = col().w_full().items_end().gap(space::s1()).child(row().w_full().justify_end().child(shots));
+    if !s.trim().is_empty() {
+        out = out.child(user(c, s));
     }
     out
 }

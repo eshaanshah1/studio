@@ -23,11 +23,12 @@ pub struct Composer {
     tools: Vec<El>,
     note: Option<String>,
     busy: bool,
+    field: Option<Box<dyn FnOnce(El) -> El>>,
 }
 
 impl Composer {
     pub fn new(key: impl Into<String>) -> Composer {
-        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), note: None, busy: false }
+        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), note: None, busy: false, field: None }
     }
 
     /// Shown while the field is empty, and its name for assistive tech.
@@ -48,6 +49,13 @@ impl Composer {
         self
     }
 
+    /// Adds to the field before it's laid out: what a paste or a drop of something other than
+    /// text does (`on_input_paste`, `on_drop_files`), say.
+    pub fn field(mut self, f: impl FnOnce(El) -> El + 'static) -> Self {
+        self.field = Some(Box::new(f));
+        self
+    }
+
     /// While the agent works, Send becomes Stop.
     pub fn busy(mut self, on: bool) -> Self {
         self.busy = on;
@@ -57,7 +65,7 @@ impl Composer {
     /// `edit` is the field's text and `access` where its edits go. Return (or Send) calls
     /// `send` when there's something to send; Shift+Return breaks the line. Stop calls `stop`.
     pub fn build<S: 'static>(
-        self,
+        mut self,
         c: &Colors,
         edit: &TextEdit,
         access: impl for<'a> Fn(&'a mut S) -> &'a mut TextEdit + 'static,
@@ -89,6 +97,10 @@ impl Composer {
             .caret(c.caret, c.accent.alpha(0.4))
             .on_edit(edit_access(move |s: &mut S| edits(s)))
             .on_submit(move |s: &mut S, tx: &mut Tx| on_return(s, tx));
+        let field = match self.field.take() {
+            Some(f) => f(field),
+            None => field,
+        };
 
         let empty = edit.text.trim().is_empty();
         let button = row()
