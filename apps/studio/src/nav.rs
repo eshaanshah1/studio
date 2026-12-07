@@ -62,7 +62,7 @@ pub fn sections() -> Vec<Section> {
             title: "Views",
             icon: &studio_ui::icons::FILE_DIFF,
             blurb: "Larger pieces built from the components, each a whole job.",
-            pages: vec![Route::View("diff")],
+            pages: vec![Route::View("diff"), Route::View("chat")],
         },
         Section {
             title: "Screens",
@@ -80,6 +80,7 @@ pub fn title(route: Route) -> &'static str {
         Route::Reel => "Reel",
         Route::Foundation(id) => FOUNDATIONS.iter().find(|f| f.id == id).map_or("?", |f| f.title),
         Route::Story(id) => story(id).map_or("?", |s| s.title),
+        Route::View("chat") => "Chat",
         Route::View(_) => "Diff",
         Route::Screen("cue") => "Cue",
         Route::Screen(_) => "Transfer",

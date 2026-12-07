@@ -1,3 +1,4 @@
+pub mod chat;
 pub mod cue;
 pub mod diff;
 pub mod foundation;

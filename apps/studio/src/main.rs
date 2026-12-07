@@ -126,6 +126,7 @@ fn view(s: &Studio, cx: &mut Cx<Studio>) -> El {
             return frame(s, &c, col().key("main/reel").grow(1.0).h_full().min_w(0.0).child(reel::page::view(s, &c, width)));
         }
         Route::Foundation(id) => pages::foundation::view(s, &c, id),
+        Route::View("chat") => pages::chat::view(s, &c),
         Route::View(_) => pages::diff::view(s, &c),
         Route::Screen("cue") => pages::cue::view(s, &c),
         Route::Screen(_) => pages::transfer::view(s, &c),
@@ -204,7 +205,7 @@ fn poll(s: &mut Studio, clock: f64, tx: &mut Tx) -> bool {
 /// `STUDIO_TRY="background:dark=0.145,0,0;surface:dark=0.19,0,0"` draws the Studio with those
 /// token values in place of the library's, for comparing options. Values are l,c,h[,alpha].
 fn try_tokens() {
-    let Ok(spec) = std::env::var("STUDIO_TRY") else { return };
+    let Some(spec) = rune::env::var("STUDIO_TRY") else { return };
     for item in spec.split(';').filter(|s| !s.trim().is_empty()) {
         let Some((name, v)) = item.split_once('=') else { continue };
         let (id, mode) = name.split_once(':').unwrap_or((name, "both"));
@@ -254,6 +255,7 @@ fn main() {
             ("input", |s| s.go(Route::Story("input"))),
             ("transfer", |s| s.go(Route::Screen("transfer"))),
             ("cue", |s| s.go(Route::Screen("cue"))),
+            ("chat", |s| s.go(Route::View("chat"))),
             ("diff", |s| s.go(Route::View("diff"))),
             ("diff-split", |s| {
                 s.go(Route::View("diff"));

@@ -36,7 +36,7 @@ pub struct Reel {
 
 impl Default for Reel {
     fn default() -> Self {
-        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
+        let seed = rune::time::system_now().duration_since(rune::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
         let mut r = Reel { sides: Default::default(), dark: None, shown: std::cell::Cell::new(true), playing: false, speed: 1, due: None, rng: seed };
         if let Some(sides) = load() {
             r.sides = sides;
