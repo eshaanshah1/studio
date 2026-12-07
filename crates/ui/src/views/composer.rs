@@ -21,6 +21,7 @@ pub struct Composer {
     key: String,
     placeholder: String,
     tools: Vec<El>,
+    attachments: Vec<El>,
     note: Option<String>,
     busy: bool,
     ready: bool,
@@ -29,7 +30,7 @@ pub struct Composer {
 
 impl Composer {
     pub fn new(key: impl Into<String>) -> Composer {
-        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), note: None, busy: false, ready: false, field: None }
+        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), attachments: Vec::new(), note: None, busy: false, ready: false, field: None }
     }
 
     /// Shown while the field is empty, and its name for assistive tech.
@@ -41,6 +42,13 @@ impl Composer {
     /// Something in the strip, left to right: usually a [`tool`] or a ghost select.
     pub fn tool(mut self, t: El) -> Self {
         self.tools.push(t);
+        self
+    }
+
+    /// Something going with the next message (a picture, a file), in a row above the text: the
+    /// composer grows to hold it.
+    pub fn attachment(mut self, e: El) -> Self {
+        self.attachments.push(e);
         self
     }
 
@@ -140,7 +148,7 @@ impl Composer {
         // Nothing for the strip to hold, and the field is the whole composer.
         let bare = self.tools.is_empty() && self.note.is_none();
         // The field: on the surface, its text growing to MAX_LINES, Send on its last line.
-        let top = row()
+        let field_row = row()
             .key("field")
             .w_full()
             .items_end()
@@ -148,10 +156,14 @@ impl Composer {
             .pl(space::s3())
             .pr(space::s1_5())
             .py(space::s1_5())
-            .fill(c.surface)
-            .corners(if bare { [r - 1.0; 4] } else { [r - 1.0, r - 1.0, 0.0, 0.0] })
             .child(col().key("grow").grow(1.0).min_w(0.0).py(space::s1()).child(auto_grow(field, 1, MAX_LINES)))
             .child(button);
+        // What goes with the message sits above its words, and the surface grows to hold it.
+        let mut top = col().key("top").w_full().fill(c.surface).corners(if bare { [r - 1.0; 4] } else { [r - 1.0, r - 1.0, 0.0, 0.0] });
+        if !self.attachments.is_empty() {
+            top = top.child(row().key("attachments").w_full().flex_wrap().gap(space::s2()).px(space::s3()).pt(space::s3()).children(self.attachments));
+        }
+        let top = top.child(field_row);
 
         // The strip: the page's colour below a hairline, the tools then the note.
         let mut strip = row()
