@@ -2,7 +2,8 @@
 //! Lovable, Bolt, AI Elements and t3.chat): one outline in two parts, so it's plain what is the
 //! composer and what isn't. On top, the field on the surface, growing with what's written, Send
 //! on its last line; below a hairline, a strip on the page's colour holding whatever tools the
-//! app gives it (attach, a model, a mode) and a note at the far end.
+//! app gives it (attach, a model, a mode) and a note at the far end. Given neither, there is no
+//! strip: the field is the whole composer.
 
 use std::rc::Rc;
 
@@ -115,6 +116,8 @@ impl Composer {
             }
         };
 
+        // Nothing for the strip to hold, and the field is the whole composer.
+        let bare = self.tools.is_empty() && self.note.is_none();
         // The field: on the surface, its text growing to MAX_LINES, Send on its last line.
         let top = row()
             .key("field")
@@ -125,7 +128,7 @@ impl Composer {
             .pr(space::s1_5())
             .py(space::s1_5())
             .fill(c.surface)
-            .corners([r - 1.0, r - 1.0, 0.0, 0.0])
+            .corners(if bare { [r - 1.0; 4] } else { [r - 1.0, r - 1.0, 0.0, 0.0] })
             .child(col().key("grow").grow(1.0).min_w(0.0).py(space::s1()).child(auto_grow(field, 1, MAX_LINES)))
             .child(button);
 
@@ -143,7 +146,7 @@ impl Composer {
             strip = strip.child(el().grow(1.0)).child(text(n).font(ty::small()).color(c.text_faint).single_line().px(space::s1_5()).key("note"));
         }
 
-        col()
+        let out = col()
             .key(self.key)
             .w_full()
             .radius(r)
@@ -153,8 +156,8 @@ impl Composer {
             .border(1.0, c.text.alpha(a(0.14, 0.16)))
             // Inside the outline, so the field's fill doesn't cover it.
             .padding(1.0)
-            .child(top)
-            .child(strip)
+            .child(top);
+        if bare { out } else { out.child(strip) }
     }
 }
 
