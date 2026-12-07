@@ -59,10 +59,16 @@ pub fn sections() -> Vec<Section> {
             pages: stories.iter().map(|s| Route::Story(s.id)).collect(),
         },
         Section {
+            title: "Views",
+            icon: &studio_ui::icons::FILE_DIFF,
+            blurb: "Larger pieces built from the components, each a whole job.",
+            pages: vec![Route::View("diff"), Route::View("chat")],
+        },
+        Section {
             title: "Screens",
             icon: &studio_ui::icons::SCREEN,
             blurb: "Real apps redesigned on the library, to find what it's missing.",
-            pages: vec![Route::Screen("transfer")],
+            pages: vec![Route::Screen("transfer"), Route::Screen("cue")],
         },
     ]
 }
@@ -74,6 +80,9 @@ pub fn title(route: Route) -> &'static str {
         Route::Reel => "Reel",
         Route::Foundation(id) => FOUNDATIONS.iter().find(|f| f.id == id).map_or("?", |f| f.title),
         Route::Story(id) => story(id).map_or("?", |s| s.title),
+        Route::View("chat") => "Chat",
+        Route::View(_) => "Diff",
+        Route::Screen("cue") => "Cue",
         Route::Screen(_) => "Transfer",
     }
 }
@@ -84,6 +93,7 @@ pub fn section_of(route: Route) -> Option<(&'static str, &'static Icon)> {
         Route::Home | Route::Reel => None,
         Route::Foundation(_) => Some(("Foundations", &icons::LAYERS)),
         Route::Story(_) => Some(("Components", &icons::BOX)),
+        Route::View(_) => Some(("Views", &studio_ui::icons::FILE_DIFF)),
         Route::Screen(_) => Some(("Screens", &studio_ui::icons::SCREEN)),
     }
 }

@@ -1,0 +1,7 @@
+# The calls that break in a browser or a headless run: use Rune's, which work everywhere.
+# Kept in step with rune/clippy.toml.
+disallowed-methods = [
+  { path = "std::env::var", reason = "use rune::env::var" },
+  { path = "std::time::SystemTime::now", reason = "use rune::time::system_now: std's panics in the browser" },
+  { path = "std::time::Instant::now", reason = "use rune::time::now: std's panics in the browser" },
+]

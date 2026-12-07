@@ -9,11 +9,13 @@ mod copy;
 mod model;
 mod myers;
 mod pairs;
+mod review;
 mod state;
 mod view;
 mod words;
 
 pub use model::{DiffOptions, FileDiff, FileStatus, Hunk, Line, LineKind, Side, parse};
 pub use pairs::SplitRow;
+pub use review::{FileRule, Reason, RunId};
 pub use state::{Annotation, DiffLine, DiffMode, DiffState, EXPAND_STEP, Expand, LineRange, LineRef};
-pub use view::{DiffLabel, DiffView, FoldRow};
+pub use view::{DiffLabel, DiffView, EmptySide, Emphasis, FoldRow, Indicator};

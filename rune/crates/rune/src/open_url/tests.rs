@@ -236,3 +236,44 @@ fn macos_build_url_idna_encodes_host_without_double_encoding() {
         );
     });
 }
+
+#[test]
+fn app_links_take_any_app_scheme_but_not_ones_that_run_in_place() {
+    for (url, want) in [
+        ("zoommtg://zoom.us/join?action=join&confno=123", "zoommtg://zoom.us/join?action=join&confno=123"),
+        ("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars", "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"),
+        (" ICAL://ekevent/ABC-123?method=show ", "ical://ekevent/ABC-123?method=show"),
+        ("https://example.com/a", "https://example.com/a"),
+        ("mailto:a@example.com", "mailto:a@example.com"),
+    ] {
+        if cfg!(target_arch = "wasm32") && !want.starts_with("http") && !want.starts_with("mailto") {
+            assert!(matches!(check_app(url), Err(OpenUrlError::UnsupportedScheme(_))), "{url:?}");
+        } else {
+            assert_eq!(check_app(url).as_deref(), Ok(want), "{url:?}");
+        }
+    }
+    for refused in ["javascript:alert(1)", "VBScript:x", "data:text/html,hi", "file:///etc/hosts", "blob:https://a/1", "about:blank", "filesystem:x"] {
+        assert!(matches!(check_app(refused), Err(OpenUrlError::UnsupportedScheme(_))), "{refused:?}");
+    }
+    for bad in ["", "zoommtg:", "zoommtg://", "my app://x", "1app://x", "app://a b", "app://\\x", "https://", "app://x%ZZ"] {
+        assert!(check_app(bad).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn app_links_are_recorded_headless_and_report_back() {
+    type Seen = Vec<Result<(), OpenUrlError>>;
+    let mut rt = Runtime::new(Seen::new(), |_, _| el().size(10.0, 10.0), (50.0, 50.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    let mut refused = None;
+    rt.update(|_, tx| {
+        tx.open_app_url("zoommtg://zoom.us/join?confno=1").unwrap();
+        tx.open_app_url_then("ical://ekevent/1", |seen: &mut Seen, result, _| seen.push(result)).unwrap();
+        refused = Some(tx.open_app_url("javascript:alert(1)"));
+    });
+    rt.frame(1.0 / 60.0);
+    rt.frame(1.0 / 60.0);
+    assert_eq!(refused, Some(Err(OpenUrlError::UnsupportedScheme("javascript".into()))));
+    assert_eq!(rt.take_url_requests(), ["zoommtg://zoom.us/join?confno=1", "ical://ekevent/1"]);
+    assert_eq!(rt.state, [Ok(())], "a recorded link counts as taken");
+}

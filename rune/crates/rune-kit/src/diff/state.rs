@@ -2,10 +2,11 @@
 //! selection, annotations, the side text selection copies, and the reading position.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::copy::CopySide;
 use super::model::{FileDiff, Side};
+use super::review::{self, Attributes, FileReview, RunId};
 use crate::line_selection::{Column, LineEvent, LinePoint, LineSelection, Lines};
 use crate::syntax::Highlighter;
 
@@ -13,6 +14,7 @@ mod chunks;
 mod layout;
 mod measure;
 mod nav;
+mod review_ui;
 
 use chunks::ChunkCache;
 use layout::gaps;
@@ -136,12 +138,18 @@ pub(crate) enum Row {
     Line { f: u32, h: u32, i: u32 },
     /// Split mode: removed line `del` beside added line `add`, both of hunk `h`.
     Pair { f: u32, h: u32, del: u32, add: u32 },
+    /// Run `run` of file `f`, folded for a [`Reason`](super::review::Reason): above its lines
+    /// when it's open, in their place when it isn't.
+    Fold { f: u32, run: u32 },
+    /// The end of file `f`: its card's foot and the space before the next file, as the view
+    /// draws them (nothing, by default).
+    End(u32),
 }
 
 impl Row {
     pub(crate) fn file(self) -> usize {
         match self {
-            Row::File(f) | Row::Note(f) | Row::Gap { f, .. } | Row::Ctx { f, .. } | Row::Line { f, .. } | Row::Pair { f, .. } => f as usize,
+            Row::File(f) | Row::Note(f) | Row::End(f) | Row::Gap { f, .. } | Row::Ctx { f, .. } | Row::Line { f, .. } | Row::Pair { f, .. } | Row::Fold { f, .. } => f as usize,
         }
     }
 }
@@ -151,6 +159,8 @@ struct FileUi {
     collapsed: bool,
     /// Lines revealed at the top and bottom of each unchanged range (`hunks.len() + 1` of them).
     revealed: Vec<(u32, u32)>,
+    /// Per run, whether its fold is open.
+    opened: Vec<bool>,
 }
 
 /// An unchanged range before a hunk: its first old and new line numbers and its length
@@ -202,10 +212,22 @@ pub struct DiffState {
     view_w: std::cell::Cell<f32>,
     /// The height the view draws a code line at (its code font's line height).
     line_h: std::cell::Cell<f32>,
+    /// How tall the view draws [`Row::End`], for scrolling estimates.
+    end_h: std::cell::Cell<f32>,
     visible: usize,
     /// The visible file last reported to the app.
     reported: Option<usize>,
     nav: Option<u32>,
+    /// Per file, its runs, what's proven of them and the rule it falls under.
+    review: Vec<FileReview>,
+    /// The repository's `.gitattributes`, for generated and vendored files.
+    attrs: Attributes,
+    /// Every line shown, nothing folded for a reason.
+    raw: bool,
+    /// Unchanged ranges this short show in full ([`DiffState::show_short_gaps`]).
+    short_gaps: u32,
+    /// Runs the reviewer has seen.
+    seen: HashSet<RunId>,
 }
 
 impl std::fmt::Debug for DiffState {
@@ -249,9 +271,15 @@ impl DiffState {
             visible_rows: 0..0,
             view_w: std::cell::Cell::new(0.0),
             line_h: std::cell::Cell::new(LINE_H),
+            end_h: std::cell::Cell::new(0.0),
             visible: 0,
             reported: None,
             nav: None,
+            review: Vec::new(),
+            attrs: Attributes::default(),
+            raw: false,
+            short_gaps: 0,
+            seen: HashSet::new(),
         };
         s.set_files(files);
         s
@@ -260,7 +288,12 @@ impl DiffState {
     /// Show `files` instead, every range collapsed again and the selection cleared.
     /// Annotations stay; drop or remap them with [`DiffState::set_annotations`].
     pub fn set_files(&mut self, files: Vec<FileDiff>) {
-        self.ui = files.iter().map(|f| FileUi { collapsed: false, revealed: vec![(0, 0); f.hunks.len() + 1] }).collect();
+        self.review = review::analyse(&files, &self.highlighter, &self.attrs);
+        self.ui = files
+            .iter()
+            .zip(&self.review)
+            .map(|(f, r)| FileUi { collapsed: r.rule.is_some() && !self.raw, revealed: vec![(0, 0); f.hunks.len() + 1], opened: vec![false; r.runs.len()] })
+            .collect();
         self.side_lines = files
             .iter()
             .map(|f| {
@@ -355,7 +388,12 @@ impl DiffState {
     pub fn set_highlighter(&mut self, h: Highlighter) {
         self.highlighter = h;
         self.chunks.borrow_mut().clear();
-        self.rev += 1;
+        // Proofs read the highlighter's tokens.
+        self.review = review::analyse(&self.files, &self.highlighter, &self.attrs);
+        for (u, r) in self.ui.iter_mut().zip(&self.review) {
+            u.opened = vec![false; r.runs.len()];
+        }
+        self.rebuild();
     }
 
     pub fn collapsed(&self, file: usize) -> bool {

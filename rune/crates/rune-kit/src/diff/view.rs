@@ -15,6 +15,7 @@ use crate::{Kit, ScrollBar, ScrollBarStyle};
 
 mod actions;
 mod chrome;
+mod fold;
 mod labels;
 mod line_info;
 mod look;
@@ -23,6 +24,7 @@ mod spans;
 
 pub use labels::DiffLabel;
 pub use line_info::FoldRow;
+pub use look::{EmptySide, Emphasis, Indicator};
 pub(crate) use spans::expand_tabs;
 
 use actions::*;
@@ -64,6 +66,8 @@ trait DiffBind {
     fn bind_expand(&self, el: El, f: usize, gap: usize, how: Expand, shift_all: bool) -> El;
     fn bind_expand_both(&self, el: El, f: usize, gap: usize, first: bool, last: bool) -> El;
     fn bind_toggle_file(&self, el: El, f: usize, sticky: bool) -> El;
+    fn bind_fold(&self, el: El, f: usize, run: usize, open: bool) -> El;
+    fn bind_show_move(&self, el: El, f: usize, run: usize) -> El;
 }
 
 struct DiffHandlers<S> {
@@ -156,6 +160,16 @@ impl<S: 'static> DiffBind for DiffHandlers<S> {
     fn bind_expand_both(&self, el: El, f: usize, gap: usize, first: bool, last: bool) -> El {
         let get = self.get_mut.clone();
         el.on_press_tx(move |s: &mut S, _| expand_ends(get(s), f, gap, first, last))
+    }
+
+    fn bind_fold(&self, el: El, f: usize, run: usize, open: bool) -> El {
+        let get = self.get_mut.clone();
+        el.on_press_tx(move |s: &mut S, _| get(s).set_fold_open(f, run, open))
+    }
+
+    fn bind_show_move(&self, el: El, f: usize, run: usize) -> El {
+        let get = self.get_mut.clone();
+        el.on_press_tx(move |s: &mut S, tx| get(s).show_move(f, run, tx))
     }
 
     fn bind_toggle_file(&self, el: El, f: usize, sticky: bool) -> El {
@@ -520,6 +534,7 @@ impl View {
             st.set_viewport(r);
         }
         st.set_line_height(self.look.line_h());
+        st.set_end_height(self.look.end_h(false));
         let count = st.rows.len();
         let mut list = col().key("rows").w_full().growth(GrowthSpec::default()).selection_group(true).role("list").label(self.label(DiffLabel::List));
         if !wrap {
@@ -548,7 +563,8 @@ impl View {
             }
         };
         // Code reads left to right in any window: gutters at the left, old before new.
-        let mut root = col().key(key).dir(rune::Direction::Ltr).w_full().grow(1.0).min_h(0.0).fill(self.look.bg).child(scroll);
+        let fill = if self.look.card.is_some() { self.look.page } else { self.look.bg };
+        let mut root = col().key(key).dir(rune::Direction::Ltr).w_full().grow(1.0).min_h(0.0).fill(fill).child(scroll);
         if let Some(f) = st.sticky() {
             root = root.child(self.file_header(s, st, f, true).key("sticky").absolute(0.0, 0.0).w_full());
         }
@@ -586,7 +602,7 @@ impl View {
                 if line_w <= 0.0 {
                     return 0.0;
                 }
-                BAR + 2.0 * l.number_w(st.digits(f)) + line_w + CODE_PAD.0 + CODE_PAD.1
+                l.lead() + l.sign_w() + 2.0 * l.number_w(st.digits(f)) + line_w + CODE_PAD.0 + CODE_PAD.1
             })
             .fold(0.0f32, f32::max)
     }
@@ -603,12 +619,16 @@ impl View {
         let key = st.keys[i].as_str();
         match r {
             Row::File(f) => self.file_header(s, st, f as usize, false),
-            Row::Note(f) => memo(key, (self.look.version, st.rev, st.view_width().to_bits(), self.labels_version), || self.note(st, f as usize)),
-            Row::Gap { f, gap } => memo(key, (self.look.version, st.rev, st.view_width().to_bits(), self.fold_row, self.labels_version), || match self.fold_row {
-                FoldRow::Summary => self.gap(st, f as usize, gap as usize),
-                FoldRow::LineInfo => self.line_info(st, f as usize, gap as usize),
+            Row::End(f) => memo(key, (self.look.version, st.rev, st.view_width().to_bits()), || self.end(st, f as usize)),
+            Row::Note(f) => memo(key, (self.look.version, st.rev, st.view_width().to_bits(), self.labels_version), || self.framed(st, self.note(st, f as usize))),
+            Row::Gap { f, gap } => memo(key, (self.look.version, st.rev, st.view_width().to_bits(), self.fold_row, self.labels_version), || {
+                self.framed(st, match self.fold_row {
+                    FoldRow::Summary => self.gap(st, f as usize, gap as usize),
+                    FoldRow::LineInfo => self.line_info(st, f as usize, gap as usize),
+                })
             }),
-            _ if !st.annotations().is_empty() && self.bind.has_annotation() && self.annotated(st, r) => self.line(s, st, i),
+            Row::Fold { f, run } => memo(key, (self.look.version, st.rev, st.view_width().to_bits(), self.labels_version), || self.framed(st, self.fold(st, f as usize, run as usize))),
+            _ if !st.annotations().is_empty() && self.bind.has_annotation() && self.annotated(st, r) => self.framed(st, self.line(s, st, i)),
             _ => {
                 let split_w = if !st.wraps() && st.mode() == DiffMode::Split { st.view_width().to_bits() } else { 0 };
                 let version = (
@@ -622,7 +642,7 @@ impl View {
                     self.labels_version,
                     self.trailing_space_on_double_click,
                 );
-                memo(key, version, || self.line(s, st, i))
+                memo(key, version, || self.framed(st, self.line(s, st, i)))
             }
         }
     }

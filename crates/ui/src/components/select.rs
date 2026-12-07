@@ -5,7 +5,7 @@
 
 use std::rc::Rc;
 
-use rune::{Align, Color, Cursor, El, Side, col, el, row, text};
+use rune::{Align, Color, Cursor, El, Icon, Side, col, el, row, text};
 
 use super::button::{HEIGHT, secondary};
 use crate::color::Colors;
@@ -21,19 +21,64 @@ pub enum Trigger {
     Ghost,
 }
 
+/// One option: its words, and an icon before them if it helps. A plain `&str` is an option too.
+#[derive(Clone, Copy, Debug)]
+pub struct Choice<'a> {
+    pub label: &'a str,
+    pub icon: Option<&'static Icon>,
+}
+
+impl<'a> Choice<'a> {
+    pub fn new(label: &'a str) -> Choice<'a> {
+        Choice { label, icon: None }
+    }
+
+    pub fn icon(mut self, i: &'static Icon) -> Self {
+        self.icon = Some(i);
+        self
+    }
+}
+
+/// What [`select`] takes as its options: `&str`, or [`Choice`] for one with an icon.
+pub trait AsChoice {
+    fn choice(&self) -> Choice<'_>;
+}
+
+impl AsChoice for &str {
+    fn choice(&self) -> Choice<'_> {
+        Choice::new(self)
+    }
+}
+
+impl AsChoice for Choice<'_> {
+    fn choice(&self) -> Choice<'_> {
+        *self
+    }
+}
+
+/// An icon (if any) then the words, in one face and colour.
+fn face(o: Choice, font: rune::TextStyle, color: Color) -> El {
+    let mut r = row().gap(space::s1_5()).center_y();
+    if let Some(i) = o.icon {
+        r = r.child(crate::icons::balanced(i, crate::icons::SIZE, color));
+    }
+    r.child(text(o.label.to_owned()).font(font).color(color))
+}
+
 
 #[allow(clippy::too_many_arguments)]
 pub fn select<S: 'static>(
     c: &Colors,
     key: &str,
     label: &str,
-    options: &[&str],
+    options: &[impl AsChoice],
     chosen: usize,
     open: bool,
     trigger: Trigger,
     toggle: impl Fn(&mut S) + 'static,
     pick: impl Fn(&mut S, usize) + 'static,
 ) -> El {
+    let shown = options.get(chosen).map(|o| o.choice()).unwrap_or(Choice::new(""));
     let value = row()
         .key(key.to_owned())
         .role("button")
@@ -48,7 +93,7 @@ pub fn select<S: 'static>(
         .radius(radius::sm())
         .cursor(Cursor::Pointer)
         .on_press(toggle)
-        .child(text(options.get(chosen).copied().unwrap_or("").to_owned()).font(ty::body()).color(c.text))
+        .child(face(shown, ty::body(), c.text))
         .child(crate::icons::balanced(&crate::icons::CHEVRON_DOWN, crate::icons::SIZE, c.text_muted));
     let value = match trigger {
         Trigger::Ghost => value.fill(if open { c.selected } else { Color::TRANSPARENT }).hover(c.hover),
@@ -73,14 +118,15 @@ pub fn select<S: 'static>(
         .anchored(key.to_owned(), Side::Bottom, Align::End, 4.0)
         .raise();
     let pick = Rc::new(pick);
-    for (i, name) in options.iter().enumerate() {
+    for (i, o) in options.iter().enumerate() {
+        let o = o.choice();
         let on = i == chosen;
         let pick = pick.clone();
         menu = menu.child(
             row()
                 .key(format!("{key}/{i}"))
                 .role("option")
-                .label((*name).to_owned())
+                .label(o.label.to_owned())
                 .checked(on)
                 .focusable(true)
                 .w_full()
@@ -92,7 +138,7 @@ pub fn select<S: 'static>(
                 .hover(c.hover)
                 .cursor(Cursor::Pointer)
                 .on_press(move |s: &mut S| pick(s, i))
-                .child(text((*name).to_owned()).font(ty::body()).color(c.text).grow(1.0))
+                .child(face(o, ty::body(), c.text).grow(1.0))
                 .child(if on { crate::icons::balanced(&crate::icons::CHECKMARK, crate::icons::SIZE, c.text_muted) } else { el().size(crate::icons::SIZE, crate::icons::SIZE) }),
         );
     }

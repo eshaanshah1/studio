@@ -53,10 +53,11 @@ pub enum Group {
     Accent,
     Controls,
     Overlays,
+    Categories,
 }
 
 impl Group {
-    pub const ALL: [Group; 7] = [Group::Surfaces, Group::Text, Group::Lines, Group::States, Group::Accent, Group::Controls, Group::Overlays];
+    pub const ALL: [Group; 8] = [Group::Surfaces, Group::Text, Group::Lines, Group::States, Group::Accent, Group::Controls, Group::Overlays, Group::Categories];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -67,6 +68,7 @@ impl Group {
             Group::Accent => "Accent",
             Group::Controls => "Controls",
             Group::Overlays => "Overlays",
+            Group::Categories => "Categories",
         }
     }
 
@@ -79,6 +81,7 @@ impl Group {
             Group::Accent => "The one colour: the primary button, switches, the caret, focus. And what goes on it.",
             Group::Controls => "A control's track when off, and the thumb that slides on it.",
             Group::Overlays => "What dims the page under a dialog, and the shadow under raised things.",
+            Group::Categories => "Six colours that tell things apart without ranking them: calendars, timeline blocks, people. Never for actions or state.",
         }
     }
 }
@@ -109,7 +112,7 @@ const fn ok(l: f32, c: f32, h: f32) -> Oklch {
 const WHITE: Oklch = ok(1.0, 0.0, 0.0);
 const BLACK: Oklch = ok(0.0, 0.0, 0.0);
 
-pub const TOKENS: [Token; 15] = [
+pub const TOKENS: [Token; 21] = [
     // Settled 2026-12-05 (dark): cool grey, chosen over neutral, near-black and black.
     t("background", Group::Surfaces, ok(0.185, 0.004, 265.0), ok(0.958, 0.004, 265.0)),
     // Settled 2026-12-05 (dark): the current step, chosen over flat, subtle and lifted.
@@ -133,7 +136,19 @@ pub const TOKENS: [Token; 15] = [
     t("thumb", Group::Controls, ok(0.985, 0.0, 0.0), WHITE),
     t("scrim", Group::Overlays, BLACK.alpha(0.45), BLACK.alpha(0.2)),
     t("shadow", Group::Overlays, BLACK.alpha(0.42), ok(0.2, 0.02, 265.0).alpha(0.16)),
+    // Settled 2026-12-06, from Fable's proposal: between the accent's and the caret's lightness at
+    // about the accent's chroma, no hue near the navy, and three lightness steps (Clay and Teal
+    // low, Moss and Plum mid, Ochre and Rose high) so they stay apart for colour-blind eyes.
+    t("clay", Group::Categories, ok(0.55, 0.090, 48.0), ok(0.50, 0.105, 48.0)),
+    t("ochre", Group::Categories, ok(0.67, 0.090, 90.0), ok(0.62, 0.105, 90.0)),
+    t("moss", Group::Categories, ok(0.61, 0.080, 145.0), ok(0.56, 0.095, 145.0)),
+    t("teal", Group::Categories, ok(0.55, 0.075, 200.0), ok(0.50, 0.072, 200.0)),
+    t("plum", Group::Categories, ok(0.61, 0.090, 318.0), ok(0.56, 0.105, 318.0)),
+    t("rose", Group::Categories, ok(0.67, 0.085, 2.0), ok(0.62, 0.100, 2.0)),
 ];
+
+/// The category colours' names, in order: [`Colors::categories`] holds their values.
+pub const CATEGORIES: [&str; 6] = ["clay", "ochre", "moss", "teal", "plum", "rose"];
 
 std::thread_local! {
     static TRIALS: std::cell::RefCell<Vec<(String, bool, Oklch)>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -174,6 +189,8 @@ pub struct Colors {
     pub thumb: Color,
     pub scrim: Color,
     pub shadow: Color,
+    /// Clay, Ochre, Moss, Teal, Plum, Rose: see [`CATEGORIES`].
+    pub categories: [Color; 6],
 }
 
 impl Colors {
@@ -196,6 +213,7 @@ impl Colors {
             thumb: v("thumb"),
             scrim: v("scrim"),
             shadow: v("shadow"),
+            categories: CATEGORIES.map(v),
         }
     }
 }

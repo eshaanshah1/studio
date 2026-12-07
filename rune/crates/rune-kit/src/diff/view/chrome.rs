@@ -141,7 +141,15 @@ impl View {
                 (FileStatus::Renamed | FileStatus::Copied, Some(a), Some(b)) => {
                     name.child(path(a, l.muted).key("old")).child(text("→").font(l.label).color(l.faint).key("arrow")).child(path(b, l.text).key("new"))
                 }
-                _ => name.child(path(file.path(), l.text).key("new")),
+                _ => {
+                    // The folder steps back so the file's name is what the eye finds.
+                    let p = file.path();
+                    let cut = p.rfind('/').map_or(0, |i| i + 1);
+                    if cut > 0 {
+                        name = name.gap(0.0).child(path(&p[..cut], l.muted).key("dir"));
+                    }
+                    name.child(text(p[cut..].to_owned()).font(l.label).color(l.text).single_line().key("new"))
+                }
             };
             let status_color = match file.status {
                 FileStatus::Added => Some(l.add.count),
@@ -152,6 +160,9 @@ impl View {
             let mut inner = row().key("inner").w_full().grow(1.0).px(10.0).gap(8.0).items_center().child(toggle).child(name);
             if let Some(color) = status_color {
                 inner = inner.child(text(self.label(DiffLabel::FileStatus(file.status))).font(l.small).color(color).key("status"));
+            }
+            if let Some(rule) = st.file_rule(f).filter(|_| !st.raw()) {
+                inner = inner.child(text(self.label(DiffLabel::FileRule(rule))).font(l.small).color(l.faint).key("rule"));
             }
             if let (Some(a), Some(b)) = (&file.old_mode, &file.new_mode)
                 && a != b
@@ -164,6 +175,9 @@ impl View {
             }
             if dels > 0 {
                 inner = inner.child(text(format!("−{dels}")).font(l.small).color(l.del.count).key("dels"));
+            }
+            if l.diffstat && adds + dels > 0 {
+                inner = inner.child(diffstat(l, adds, dels));
             }
             if let Some(actions) = self.bind.header_action(s, f) {
                 inner = inner.child(actions.key("actions"));
@@ -178,13 +192,68 @@ impl View {
             deletions: dels,
         });
         let line = |key: &'static str, c: Color| col().key(key).w_full().h(1.0).fill(c).a11y_hidden();
-        let mut h = col().w_full().h(HEADER_H).fill(l.header_bg).role("heading").label(label);
+        let mut h = col().w_full().h(HEADER_H).role("heading").label(label);
         // In the list, as wide as the view and held to its left edge while the code scrolls
         // sideways, so the counts and actions stay in sight.
         if let (false, Some(w)) = (sticky, self.view_w(st, false)) {
             h = h.w(w).sticky_left(0.0);
         }
-        h = h.child(line("top", if f > 0 && !sticky { l.border } else { l.header_bg }));
+        if let Some(r) = l.card {
+            // The top of the file's card: round at the top, a hairline all round.
+            let card = col().key("card").w_full().h(HEADER_H).fill(l.header_bg).corners([r, r, 0.0, 0.0]).border(1.0, l.border).child(inner);
+            return h.fill(l.page).child(card);
+        }
+        h = h.fill(l.header_bg).child(line("top", if f > 0 && !sticky { l.border } else { l.header_bg }));
         h.child(inner).child(line("bottom", l.border))
     }
+
+    /// The end of a file: its card's foot, and the page up to the next file.
+    pub(super) fn end(&self, st: &DiffState, f: usize) -> El {
+        let l = &self.look;
+        let last = f + 1 >= st.files().len();
+        let h = l.end_h(last);
+        let mut end = col().w_full().h(h).fill(l.page).a11y_hidden();
+        if let Some(r) = l.card {
+            let fill = if st.collapsed(f) { l.header_bg } else { l.bg };
+            let mut foot = col().key("foot").w_full().h(r).fill(fill).corners([0.0, 0.0, r, r]).border_sides([0.0, 1.0, 1.0, 1.0], l.border);
+            if let Some(w) = self.view_w(st, false) {
+                foot = foot.w(w).sticky_left(0.0);
+            }
+            end = end.child(foot);
+        } else if h > 0.0 {
+            // The page between files, a hairline above.
+            end = end.child(col().key("gap-start").w_full().h(1.0).fill(l.border));
+        }
+        end
+    }
+
+    /// `el`, a row inside a file, with its card's sides drawn over it at the view's edges.
+    pub(super) fn framed(&self, st: &DiffState, el: El) -> El {
+        if self.look.card.is_none() {
+            return el;
+        }
+        let edge = col().key("edge").a11y_hidden().border_sides([0.0, 1.0, 0.0, 1.0], self.look.border);
+        let edge = match self.view_w(st, false) {
+            Some(w) => edge.pin(Some(0.0), Some(0.0), None, Some(0.0)).w(w).sticky_left(0.0),
+            None => edge.pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)),
+        };
+        el.child(edge)
+    }
+}
+
+/// Five squares split between added and removed in proportion, each side getting at least one
+/// when it has any lines.
+fn diffstat(l: &super::Look, adds: usize, dels: usize) -> El {
+    const N: usize = 5;
+    let total = adds + dels;
+    let mut green = (adds * N + total / 2) / total;
+    if adds > 0 {
+        green = green.max(1);
+    }
+    if dels > 0 {
+        green = green.min(N - 1);
+    }
+    let square = |i: usize, c: Color| col().key(format!("sq{i}")).size(8.0, 8.0).radius(2.0).fill(c);
+    let squares = (0..N).map(|i| square(i, if i < green { l.add.bar } else { l.del.bar }));
+    row().key("diffstat").gap(2.0).items_center().a11y_hidden().children(squares)
 }

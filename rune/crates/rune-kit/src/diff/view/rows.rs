@@ -1,6 +1,6 @@
 //! Unified and split diff line row builders, line-number cells, comment `+`, and code cells.
 
-use rune::{Color, Cursor, icon, rich, text};
+use rune::{Color, Cursor, LineCap, Shape, canvas_with, icon, rich, text};
 
 use super::spans::{layer, tabbed};
 use super::*;
@@ -27,9 +27,10 @@ impl View {
             .fill(l.gutter_fill(c.kind, selected))
             .child(self.bar(c.kind))
             .child(self.number(st, i, f, c.old, Side::Old, c.kind, selected, digits).key("no"))
-            .child(self.number(st, i, f, c.new, Side::New, c.kind, selected, digits).key("nn"));
+            .child(self.number(st, i, f, c.new, Side::New, c.kind, selected, digits).key("nn"))
+            .child(self.sign(c.kind, fill));
         if let Some(at) = self.unified_comment_target(f, c) {
-            gutter = gutter.child(self.plus(f, at).absolute(BAR + 2.0 * l.number_w(digits) - 10.0, l.plus_y()));
+            gutter = gutter.child(self.plus(f, at).absolute(l.lead() + 2.0 * l.number_w(digits) - 10.0, l.plus_y()));
         }
         if !st.wraps() {
             gutter = gutter.sticky_left(0.0);
@@ -57,7 +58,7 @@ impl View {
             let key = if side == Side::Old { "old" } else { "new" };
             let mut h = row().key(key).grow(1.0).min_w(0.0).min_h(l.line_h()).items_start().self_stretch();
             let Some(c) = c else {
-                return h.fill(l.empty_bg);
+                return self.empty(h);
             };
             // An unchanged line shows on both sides as context.
             let kind = c.kind;
@@ -77,9 +78,10 @@ impl View {
                 .label(self.label(DiffLabel::Line { kind: cell.kind, number, text: cell.text }))
                 .child(self.bar(kind))
                 .child(self.number(st, i, f, n, side, kind, selected, digits).key("n"))
+                .child(self.sign(kind, fill))
                 .child(self.code(st, f, &cell, copy, side, &st.keys[i]).key("code"));
             if let Some(at) = n.map(|n| LineRef::new(side, n)).filter(|&at| self.bind.can_comment(f, at)) {
-                h = h.child(self.plus(f, at).absolute(BAR + l.number_w(digits) - 10.0, l.plus_y()));
+                h = h.child(self.plus(f, at).absolute(l.lead() + l.number_w(digits) - 10.0, l.plus_y()));
             }
             h
         };
@@ -99,11 +101,52 @@ impl View {
     }
 
     fn bar(&self, kind: LineKind) -> El {
-        let b = col().key("bar").w(BAR).self_stretch().a11y_hidden();
+        let b = col().key("bar").w(self.look.lead()).self_stretch().a11y_hidden();
         match self.look.tints(kind) {
             Some(t) => b.fill(t.bar),
             None => b,
         }
+    }
+
+    /// [`Indicator::Signs`]' `+` or `−`, on the line's own fill; nothing for other indicators.
+    fn sign(&self, kind: LineKind, fill: Color) -> El {
+        let l = &self.look;
+        let mut c = row().key("sign").w(l.sign_w()).min_h(l.line_h()).self_stretch().fill(fill).justify_end().items_start().a11y_hidden();
+        if l.indicator == Indicator::Signs
+            && let Some(t) = l.tints(kind)
+        {
+            let sign = if kind == LineKind::Added { "+" } else { "−" };
+            c = c.child(text(sign).font(l.font).color(t.bar));
+        }
+        c
+    }
+
+    /// The side of a split row a line doesn't have.
+    fn empty(&self, h: El) -> El {
+        let l = &self.look;
+        let h = h.fill(l.empty_bg);
+        if l.empty_side != EmptySide::Hatched {
+            return h;
+        }
+        // Stripes a whole number of periods per line, so they run on unbroken down a gap.
+        let line_h = l.line_h();
+        let period = line_h / (line_h / 5.0).round().max(1.0);
+        let color = l.hatch;
+        h.child(
+            canvas_with(move |[w, ht], _| {
+                let mut s = Shape::new();
+                let mut x = -ht;
+                while x < w {
+                    s = s.line([x, ht], [x + ht, 0.0], 1.0, LineCap::Butt, color);
+                    x += period;
+                }
+                s
+            })
+            .key("hatch")
+            .grow(1.0)
+            .self_stretch()
+            .a11y_hidden(),
+        )
     }
 
     /// A line-number cell: pressing it selects the line, shift-pressing extends the selection
@@ -192,6 +235,6 @@ impl View {
 
     pub(super) fn gutter_w(&self, st: &DiffState, f: usize) -> f32 {
         let n = self.look.number_w(st.digits(f));
-        BAR + if st.mode() == DiffMode::Unified { 2.0 * n } else { n }
+        self.look.lead() + self.look.sign_w() + if st.mode() == DiffMode::Unified { 2.0 * n } else { n }
     }
 }

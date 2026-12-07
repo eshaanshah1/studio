@@ -6,6 +6,7 @@
 pub mod color;
 pub mod components;
 pub mod icons;
+pub mod kit;
 pub mod live;
 pub mod motion;
 pub mod radius;
@@ -13,6 +14,7 @@ pub mod space;
 pub mod stories;
 pub mod story;
 pub mod text;
+pub mod views;
 
 /// Every story in the library, in sidebar order. A new component adds its story here.
 pub fn stories() -> Vec<story::Story> {

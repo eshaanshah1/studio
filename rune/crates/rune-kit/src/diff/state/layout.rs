@@ -128,6 +128,15 @@ impl DiffState {
         }
     }
 
+    /// Show unchanged ranges of up to `lines` lines in full instead of as a fold row, which
+    /// would be about as tall (by default none).
+    pub fn show_short_gaps(&mut self, lines: u32) {
+        if self.short_gaps != lines {
+            self.short_gaps = lines;
+            self.rebuild();
+        }
+    }
+
     /// Lay the rows out again from the files, modes and expanded ranges.
     pub(super) fn rebuild(&mut self) {
         self.rev += 1;
@@ -135,20 +144,33 @@ impl DiffState {
         let mut rows = Vec::new();
         self.file_rows.clear();
         self.hunk_rows.clear();
-        for (f, file) in self.files.iter().enumerate() {
+        for f in 0..self.files.len() {
             let fu = f as u32;
             self.file_rows.push(rows.len() as u32);
             rows.push(Row::File(fu));
+            self.file_body(f, &mut rows);
+            rows.push(Row::End(fu));
+        }
+        self.finish(rows);
+    }
+
+    /// File `f`'s rows between its header and its end.
+    fn file_body(&mut self, f: usize, rows: &mut Vec<Row>) {
+        let fu = f as u32;
+        let file = &self.files[f];
+        {
             if self.ui[f].collapsed {
-                continue;
+                return;
             }
             if file.hunks.is_empty() {
                 rows.push(Row::Note(fu));
-                continue;
+                return;
             }
             for gap in 0..=file.hunks.len() {
                 let g = self.gaps[f][gap];
                 let (top, bottom) = self.ui[f].revealed[gap];
+                // A range too short to be worth a fold row shows as it is.
+                let top = if g.len.is_some_and(|n| n <= self.short_gaps) && file.expandable() { g.len.unwrap_or(0) } else { top };
                 let top = g.len.map_or(top, |n| top.min(n));
                 let bottom = g.len.map_or(0, |n| bottom.min(n.saturating_sub(top)));
                 let ctx = |k: u32| Row::Ctx { f: fu, old: g.old.saturating_add(k), new: g.new.saturating_add(k) };
@@ -164,17 +186,26 @@ impl DiffState {
                 let Some(h) = file.hunks.get(gap) else { break };
                 let hu = gap as u32;
                 match self.mode {
-                    DiffMode::Split => rows.extend(h.split_rows().map(|r| match r {
-                        SplitRow::Pair { del, add } => Row::Pair { f: fu, h: hu, del: del as u32, add: add as u32 },
-                        SplitRow::Line(i) => Row::Line { f: fu, h: hu, i: i as u32 },
-                    })),
-                    DiffMode::Unified => rows.extend((0..h.lines.len() as u32).map(|i| Row::Line { f: fu, h: hu, i })),
+                    DiffMode::Split => self.fold_rows(
+                        fu,
+                        hu,
+                        h.split_rows().map(|r| match r {
+                            SplitRow::Pair { del, add } => (del as u32, Row::Pair { f: fu, h: hu, del: del as u32, add: add as u32 }),
+                            SplitRow::Line(i) => (i as u32, Row::Line { f: fu, h: hu, i: i as u32 }),
+                        }),
+                        rows,
+                    ),
+                    DiffMode::Unified => self.fold_rows(fu, hu, (0..h.lines.len() as u32).map(|i| (i, Row::Line { f: fu, h: hu, i })), rows),
                 }
                 if rows.len() > first_row as usize {
                     self.hunk_rows.push(first_row);
                 }
             }
         }
+    }
+
+    /// Key the rows laid out and index their lines.
+    fn finish(&mut self, rows: Vec<Row>) {
         self.row_of.clear();
         let mut seen: HashMap<(u32, u8, u32), u32> = HashMap::with_capacity(rows.len());
         let keys: Vec<String> = rows
@@ -227,6 +258,8 @@ impl DiffState {
                 }
             }
             Row::Pair { f, h, del, .. } => (f, 4, self.files[f as usize].hunks[h as usize].lines[del as usize].old.unwrap_or(0)),
+            Row::Fold { f, run } => (f, 6, run),
+            Row::End(f) => (f, 7, 0),
         }
     }
 }
@@ -238,6 +271,7 @@ fn key_from_slot((f, kind, n): (u32, u8, u32)) -> String {
         2 => format!("df{f}.g{n}"),
         3 => format!("df{f}.c{n}"),
         4 => format!("df{f}.o{n}"),
+        6 => format!("df{f}.r{n}"),
         _ => format!("df{f}.n{n}"),
     }
 }

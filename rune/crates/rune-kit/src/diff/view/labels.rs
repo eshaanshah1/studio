@@ -4,6 +4,7 @@ use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use crate::diff::model::{FileStatus, LineKind};
+use crate::diff::review::{FileRule, Reason};
 
 pub(super) type LabelsFn = Rc<dyn Fn(DiffLabel<'_>) -> Option<String>>;
 
@@ -110,6 +111,23 @@ pub enum DiffLabel<'a> {
     /// Visible text and accessible name of the note row for a file with no hunks
     /// (English: `"No changes"`).
     NoChanges,
+    /// Visible text of a run folded for `reason`, `lines` long; `path` is the other file of a
+    /// move (English: `"12 lines · whitespace only"`, `"6 lines · moved to src/a.rs:40"`,
+    /// `"3 lines · seen before"`).
+    Folded {
+        lines: u32,
+        reason: Reason,
+        path: &'a str,
+    },
+    /// The kind a fold row names first, in bold (English: `"Whitespace only"`,
+    /// `"Comments only"`, `"Seen before"`, `"Moved"`, `"Moved and re-indented"`).
+    FoldKind(Reason),
+    /// What follows the kind in a fold row: its size, and for a move which way it went, before
+    /// the other end's place (English: `"6 lines"`, `"3 lines to"`, `"3 lines from"`).
+    FoldCount { lines: u32, reason: Reason },
+    /// Visible text in a file header for a file folded by rule (English: `"Lockfile"`,
+    /// `"Generated"`, `"Vendored"`, `"Minified"`).
+    FileRule(FileRule),
 }
 
 /// Resolves `label` through `namer`, falling back to English when `namer` is absent or returns
@@ -151,6 +169,19 @@ pub(super) fn fingerprint(namer: Option<&LabelsFn>) -> u64 {
         DiffLabel::ModeChanged,
         DiffLabel::EmptyFile,
         DiffLabel::NoChanges,
+        DiffLabel::Folded { lines: 2, reason: Reason::Whitespace, path: "" },
+        DiffLabel::Folded { lines: 2, reason: Reason::Comments, path: "" },
+        DiffLabel::Folded { lines: 2, reason: Reason::Seen, path: "" },
+        DiffLabel::Folded { lines: 2, reason: Reason::MovedTo { file: 0, line: 1, reindented: false }, path: "" },
+        DiffLabel::Folded { lines: 2, reason: Reason::MovedFrom { file: 0, line: 1, reindented: true }, path: "" },
+        DiffLabel::FoldKind(Reason::Whitespace),
+        DiffLabel::FoldKind(Reason::Comments),
+        DiffLabel::FoldKind(Reason::Seen),
+        DiffLabel::FoldKind(Reason::MovedTo { file: 0, line: 1, reindented: false }),
+        DiffLabel::FoldKind(Reason::MovedTo { file: 0, line: 1, reindented: true }),
+        DiffLabel::FoldCount { lines: 2, reason: Reason::Whitespace },
+        DiffLabel::FoldCount { lines: 2, reason: Reason::MovedTo { file: 0, line: 1, reindented: false } },
+        DiffLabel::FoldCount { lines: 2, reason: Reason::MovedFrom { file: 0, line: 1, reindented: false } },
     ];
     for sample in samples {
         resolve(Some(f), sample).hash(&mut h);
@@ -196,5 +227,36 @@ pub(super) fn english(label: DiffLabel<'_>) -> String {
         DiffLabel::ModeChanged => "File mode changed".into(),
         DiffLabel::EmptyFile => "Empty file".into(),
         DiffLabel::NoChanges => "No changes".into(),
+        DiffLabel::Folded { lines, reason, path } => {
+            let n = if lines == 1 { "1 line".to_owned() } else { format!("{lines} lines") };
+            let why = match reason {
+                Reason::Whitespace => "whitespace only".to_owned(),
+                Reason::Comments => "comments only".to_owned(),
+                Reason::Seen => "seen before".to_owned(),
+                Reason::MovedTo { line, reindented, .. } => format!("moved{} to {path}:{line}", if reindented { ", re-indented," } else { "" }),
+                Reason::MovedFrom { line, reindented, .. } => format!("moved{} from {path}:{line}", if reindented { ", re-indented," } else { "" }),
+            };
+            format!("{n} · {why}")
+        }
+        DiffLabel::FoldKind(reason) => match reason {
+            Reason::Whitespace => "Whitespace only",
+            Reason::Comments => "Comments only",
+            Reason::Seen => "Seen before",
+            Reason::MovedTo { reindented: true, .. } | Reason::MovedFrom { reindented: true, .. } => "Moved and re-indented",
+            Reason::MovedTo { .. } | Reason::MovedFrom { .. } => "Moved",
+        }
+        .into(),
+        DiffLabel::FoldCount { lines, reason } => {
+            let n = if lines == 1 { "1 line".to_owned() } else { format!("{lines} lines") };
+            match reason {
+                Reason::MovedTo { .. } => format!("{n} to"),
+                Reason::MovedFrom { .. } => format!("{n} from"),
+                _ => n,
+            }
+        }
+        DiffLabel::FileRule(FileRule::Lockfile) => "Lockfile".into(),
+        DiffLabel::FileRule(FileRule::Generated) => "Generated".into(),
+        DiffLabel::FileRule(FileRule::Vendored) => "Vendored".into(),
+        DiffLabel::FileRule(FileRule::Minified) => "Minified".into(),
     }
 }

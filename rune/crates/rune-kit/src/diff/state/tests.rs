@@ -13,11 +13,14 @@ fn sample() -> DiffState {
 fn shown(s: &DiffState) -> Vec<String> {
     s.rows
         .iter()
+        .filter(|r| !matches!(r, Row::End(_)))
         .map(|&r| match r {
             Row::File(_) => "file".into(),
             Row::Note(_) => "note".into(),
             Row::Gap { gap, .. } => format!("gap{gap}:{}", s.hidden(0, gap as usize).unwrap()),
             Row::Ctx { old, new, .. } => format!("{old}={new}"),
+            Row::Fold { run, .. } => format!("fold{run}"),
+            Row::End(_) => unreachable!(),
             Row::Line { .. } | Row::Pair { .. } => {
                 let (o, n) = (s.row_line(r, Side::Old), s.row_line(r, Side::New));
                 format!("{}|{}", o.map_or("-".into(), |v| v.to_string()), n.map_or("-".into(), |v| v.to_string()))
@@ -194,34 +197,35 @@ fn copy_follows_the_hovered_side_unless_a_press_holds_the_other() {
 
 #[test]
 fn the_visible_file_follows_rows_at_the_top() {
-    // Rows: f0 header 0, lines 1-2; f1 header 3, lines 4-5; f2 header 6, lines 7-8.
+    // Rows: f0 header 0, lines 1-2, end 3; f1 header 4, lines 5-6, end 7; f2 header 8,
+    // lines 9-10, end 11.
     let files = (0..3).map(|i| FileDiff::from_texts(format!("f{i}"), "a\n", "b\n")).collect();
     let mut s = DiffState::new(files);
-    assert_eq!(s.rows.len(), 9);
-    assert_eq!(s.set_visible_rows(0..6), (Some(0), false));
+    assert_eq!(s.rows.len(), 12);
+    assert_eq!(s.set_visible_rows(0..7), (Some(0), false));
     assert_eq!(s.sticky(), None);
     // Scrolled past file 0's header: file 0 sticks at the top.
-    assert_eq!(s.set_visible_rows(1..7), (None, true));
+    assert_eq!(s.set_visible_rows(1..8), (None, true));
     assert_eq!((s.visible_file(), s.sticky()), (0, Some(0)));
     // At file 1's header: file 1 is visible, its own header row is at the top.
-    assert_eq!(s.set_visible_rows(3..9), (Some(1), true));
+    assert_eq!(s.set_visible_rows(4..11), (Some(1), true));
     assert_eq!((s.visible_file(), s.sticky()), (1, None));
     // Past file 1's header: file 1 sticks.
-    assert_eq!(s.set_visible_rows(4..9), (None, true));
+    assert_eq!(s.set_visible_rows(5..11), (None, true));
     assert_eq!((s.visible_file(), s.sticky()), (1, Some(1)));
     // A jump into file 2's lines.
-    assert_eq!(s.set_visible_rows(7..9), (Some(2), true));
+    assert_eq!(s.set_visible_rows(9..12), (Some(2), true));
     assert_eq!((s.visible_file(), s.sticky()), (2, Some(2)));
-    assert_eq!(s.row_from(7, 25.0), Some(8));
+    assert_eq!(s.row_from(9, 25.0), Some(10));
 }
 
 #[test]
 fn row_from_follows_the_views_line_height() {
-    // Every line changes: header row 0, then 60 line rows with no folds between them.
+    // Every line changes: header row 0, then 60 line rows with no folds between them, and the end.
     let old = numbered(30);
     let new: String = (1..=30).map(|i| format!("new {i}\n")).collect();
     let s = DiffState::new(vec![FileDiff::from_texts("a.txt", &old, &new)]);
-    assert_eq!(s.rows.len(), 61);
+    assert_eq!(s.rows.len(), 62);
     assert_eq!(s.row_from(1, 200.0), Some(11), "20 pt lines by default");
     s.set_line_height(28.0);
     assert_eq!(s.row_from(1, 280.0), Some(11), "ten 28 pt lines down is ten rows");

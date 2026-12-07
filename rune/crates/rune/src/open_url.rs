@@ -13,6 +13,13 @@
 //!
 //! [`Tx::open_url_then`](crate::Tx::open_url_then) also hands the app what came of the open, on
 //! a later frame, for an inline error or a link to copy instead.
+//!
+//! [`Tx::open_app_url`](crate::Tx::open_app_url) opens a link in whichever app claims its scheme:
+//! `zoommtg://` straight into Zoom, `x-apple.systempreferences:` into a Settings pane,
+//! `ical://` into Calendar. It takes any well-formed scheme except the ones that run or read
+//! things in place of opening an app (`javascript:`, `vbscript:`, `data:`, `file:`, `blob:`,
+//! `about:`, `filesystem:`); local files go through [`Tx::open_path`](crate::Tx::open_path).
+//! The web build can't hand a link to an app, so there it takes web and mail links only.
 
 pub(crate) mod incoming;
 pub(crate) mod instance;
@@ -112,6 +119,73 @@ impl crate::Tx {
         let url = check_same_tab(url)?;
         self.cold_mut().open_urls.push(Link { url, same_tab: true, opened: Some(opened(on_result)) });
         Ok(())
+    }
+}
+
+impl crate::Tx {
+    /// Open `url` in the app that claims its scheme, once this handler's frame is done: a call
+    /// link straight into its app (`zoommtg://zoom.us/join?confno=…`), a Settings pane
+    /// (`x-apple.systempreferences:…`), an event in Calendar (`ical://…`). Web and mail links
+    /// open as [`Tx::open_url`](crate::Tx::open_url) opens them. Schemes that run code or read
+    /// data in place (`javascript:`, `data:`, `file:` and the like) and malformed links are
+    /// refused here and nothing opens. On web only web and mail links open. Headless runs and
+    /// tests open nothing; read the requests with `Runtime::take_url_requests`.
+    ///
+    /// No app for the scheme is an open that fails: use
+    /// [`Tx::open_app_url_then`](crate::Tx::open_app_url_then) to fall back to a web link.
+    ///
+    /// ```
+    /// # use rune::{Tx, el};
+    /// # let _ = el()
+    /// .on_press_tx(|_: &mut (), tx: &mut Tx| {
+    ///     let _ = tx.open_app_url("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars");
+    /// })
+    /// # ;
+    /// ```
+    pub fn open_app_url(&mut self, url: &str) -> Result<(), OpenUrlError> {
+        let url = check_app(url)?;
+        self.cold_mut().open_urls.push(Link { url, same_tab: false, opened: None });
+        Ok(())
+    }
+
+    /// [`Tx::open_app_url`](crate::Tx::open_app_url), and `on_result` runs, as an update on a
+    /// later frame, with what came of the open: [`OpenUrlError::Failed`] when no app took it, so
+    /// the app can open the web version instead.
+    ///
+    /// ```
+    /// # use rune::{Tx, el};
+    /// # let _ = el()
+    /// .on_press_tx(|_: &mut (), tx: &mut Tx| {
+    ///     let web = "https://zoom.us/j/123456789";
+    ///     let _ = tx.open_app_url_then("zoommtg://zoom.us/join?confno=123456789", move |_: &mut (), result, tx| {
+    ///         if result.is_err() {
+    ///             let _ = tx.open_url(web);
+    ///         }
+    ///     });
+    /// })
+    /// # ;
+    /// ```
+    pub fn open_app_url_then<S: 'static>(&mut self, url: &str, on_result: impl FnOnce(&mut S, Result<(), OpenUrlError>, &mut crate::Tx) + 'static) -> Result<(), OpenUrlError> {
+        let url = check_app(url)?;
+        self.cold_mut().open_urls.push(Link { url, same_tab: false, opened: Some(opened(on_result)) });
+        Ok(())
+    }
+}
+
+/// Schemes [`check_app`] refuses: they run code, show data or read files in place rather than
+/// hand the link to an app.
+const NOT_APPS: [&str; 7] = ["javascript", "vbscript", "data", "file", "blob", "about", "filesystem"];
+
+/// `check` for [`Tx::open_app_url`](crate::Tx::open_app_url): web and mail links as `check`
+/// takes them, and any other well-formed scheme an app could claim, with something after it.
+/// The web takes web and mail links only.
+pub(crate) fn check_app(url: &str) -> Result<String, OpenUrlError> {
+    match check(url) {
+        Err(OpenUrlError::UnsupportedScheme(scheme)) if !cfg!(target_arch = "wasm32") && !NOT_APPS.contains(&scheme.as_str()) => {
+            let rest = url.trim().split_once(':').map_or("", |(_, rest)| rest);
+            if rest.is_empty() || rest == "//" { Err(OpenUrlError::Invalid) } else { Ok(format!("{scheme}:{rest}")) }
+        }
+        other => other,
     }
 }
 

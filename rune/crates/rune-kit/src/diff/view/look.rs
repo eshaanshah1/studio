@@ -43,6 +43,16 @@ pub(super) struct Look {
     pub(super) triangle_down: &'static Icon,
     pub(super) triangle_right: &'static Icon,
     pub(super) syntax: SyntaxTheme,
+    pub(super) indicator: Indicator,
+    pub(super) empty_side: EmptySide,
+    /// The stripes on an [`EmptySide::Hatched`] side.
+    pub(super) hatch: Color,
+    pub(super) diffstat: bool,
+    /// Space between one file and the next, in the page's colour.
+    pub(super) file_gap: f32,
+    pub(super) page: Color,
+    /// Each file drawn as its own card with corners this round, on the page's colour.
+    pub(super) card: Option<f32>,
     /// Changes when anything above does, for memoised rows.
     pub(super) version: u64,
 }
@@ -52,6 +62,47 @@ pub(super) struct Look {
 pub(super) struct LookSpec {
     syntax_theme: Option<SyntaxTheme>,
     code_font: Option<TextStyle>,
+    indicator: Indicator,
+    emphasis: Emphasis,
+    empty_side: EmptySide,
+    diffstat: bool,
+    band: Option<Color>,
+    empty: Option<Color>,
+    strength: Option<(f32, f32)>,
+    file_gap: f32,
+    card: Option<f32>,
+}
+
+/// What marks a line as added or removed, besides its tint.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Indicator {
+    /// A coloured bar down the gutter's left edge.
+    #[default]
+    Bars,
+    /// A `+` or `−` in the line's colour between the numbers and the code, as `diff` prints it.
+    Signs,
+    /// Only the tints.
+    None,
+}
+
+/// Where a changed line's colour sits.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Emphasis {
+    /// The whole line tinted, the changed words a step further.
+    #[default]
+    Lines,
+    /// The line tinted faintly and the changed words strongly, so the eye lands on the edit.
+    Words,
+}
+
+/// How a split view fills the side a line doesn't have.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum EmptySide {
+    /// A flat, slightly darker fill.
+    #[default]
+    Plain,
+    /// Fine diagonal stripes, so the gap reads as "nothing here" rather than a blank line.
+    Hatched,
 }
 
 /// A line height of 0 means 1.25 × size in [`TextStyle`]; rows need the number.
@@ -104,6 +155,69 @@ impl<S: 'static> DiffView<S> {
         self.look.code_font = Some(font);
         self
     }
+
+    /// What marks an added or removed line besides its tint (by default [`Indicator::Bars`]).
+    pub fn indicator(mut self, indicator: Indicator) -> Self {
+        self.look.indicator = indicator;
+        self
+    }
+
+    /// Whether the colour sits on whole lines or on the changed words (by default
+    /// [`Emphasis::Lines`]).
+    pub fn emphasis(mut self, emphasis: Emphasis) -> Self {
+        self.look.emphasis = emphasis;
+        self
+    }
+
+    /// How a split view fills the side a line doesn't have (by default [`EmptySide::Plain`]).
+    pub fn empty_side(mut self, empty_side: EmptySide) -> Self {
+        self.look.empty_side = empty_side;
+        self
+    }
+
+    /// How far a changed line's fill moves from the background toward its green or red, and
+    /// its changed words' fill (0 to 1; by default 0.13 and 0.32 in dark, 0.1 and 0.27 in
+    /// light, less on lines under [`Emphasis::Words`]). The gutter sits halfway between the line
+    /// and the words.
+    pub fn tint_strength(mut self, line: f32, word: f32) -> Self {
+        self.look.strength = Some((line, word));
+        self
+    }
+
+    /// Space between one file and the next, in the page's colour, so each file reads as its own
+    /// block (by default none: a hairline).
+    pub fn file_gap(mut self, gap: f32) -> Self {
+        self.look.file_gap = gap.max(0.0);
+        self
+    }
+
+    /// Draw each file as its own card on the page's colour: the header's top corners and the
+    /// file's last ones `radius` round, a hairline round it, and [`Self::file_gap`] between
+    /// cards (by default files run on in one panel).
+    pub fn cards(mut self, radius: f32) -> Self {
+        self.look.card = Some(radius.max(0.0));
+        self
+    }
+
+    /// The fill of folded unchanged lines (by default the background a step toward white in
+    /// dark, black in light).
+    pub fn band_fill(mut self, color: Color) -> Self {
+        self.look.band = Some(color);
+        self
+    }
+
+    /// The fill of the side a split line doesn't have (by default the background a step
+    /// toward the text).
+    pub fn empty_fill(mut self, color: Color) -> Self {
+        self.look.empty = Some(color);
+        self
+    }
+
+    /// Five squares after a file's counts, split between added and removed in proportion.
+    pub fn diffstat(mut self, on: bool) -> Self {
+        self.look.diffstat = on;
+        self
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -121,10 +235,21 @@ impl Look {
         let c = &k.c;
         let bg = c.bg_base;
         let dark = k.dark;
+        // (line, gutter, word) strengths toward the hue, dark and light.
+        let (line, gutter, word) = match (spec.emphasis, dark) {
+            (Emphasis::Lines, true) => (0.13, 0.2, 0.32),
+            (Emphasis::Lines, false) => (0.1, 0.17, 0.27),
+            (Emphasis::Words, true) => (0.06, 0.1, 0.4),
+            (Emphasis::Words, false) => (0.05, 0.08, 0.32),
+        };
+        let (line, gutter, word) = match spec.strength {
+            Some((line, word)) => (line, (line + word) / 2.0, word),
+            None => (line, gutter, word),
+        };
         let tints = |hue: Color, fg: Color| Tints {
-            line: tint(bg, hue, if dark { 0.13 } else { 0.1 }),
-            gutter: tint(bg, hue, if dark { 0.2 } else { 0.17 }),
-            word: tint(bg, hue, if dark { 0.32 } else { 0.27 }),
+            line: tint(bg, hue, line),
+            gutter: tint(bg, hue, gutter),
+            word: tint(bg, hue, word),
             number: tint(c.text_muted, hue, 0.7),
             bar: hue,
             count: fg,
@@ -136,7 +261,7 @@ impl Look {
             label: TextStyle { size: 13.0, line_height: 20.0, ..k.ty.ui_medium },
             small: TextStyle { size: 12.0, line_height: 16.0, ..k.ty.mono },
             separator_text: TextStyle { size: font.size, line_height: GAP_H, ..k.ty.ui },
-            separator: tint(bg, if dark { c.white } else { Color::BLACK }, if dark { 0.05 } else { 0.02 }),
+            separator: spec.band.unwrap_or_else(|| tint(bg, if dark { c.white } else { Color::BLACK }, if dark { 0.05 } else { 0.02 })),
             adv: crate::diff::state::mono_advance(font),
             bg,
             text: c.text_base,
@@ -148,8 +273,8 @@ impl Look {
             hover_motion: k.motion.hover,
             add: tints(c.success.icon, c.success.fg),
             del: tints(c.danger.icon, c.danger.fg),
-            gap_bg: tint(bg, info, if dark { 0.1 } else { 0.06 }),
-            empty_bg: tint(bg, c.text_base, if dark { 0.03 } else { 0.025 }),
+            gap_bg: spec.band.unwrap_or_else(|| tint(bg, info, if dark { 0.1 } else { 0.06 })),
+            empty_bg: spec.empty.unwrap_or_else(|| tint(bg, c.text_base, if dark { 0.03 } else { 0.025 })),
             selected: tint(bg, info, if dark { 0.2 } else { 0.14 }),
             selected_gutter: tint(bg, info, if dark { 0.32 } else { 0.26 }),
             selection: k.selection(),
@@ -158,15 +283,25 @@ impl Look {
             triangle_down: k.glyph.triangle_down,
             triangle_right: k.glyph.triangle_right,
             syntax: spec.syntax_theme.unwrap_or_else(|| SyntaxTheme::from_kit(k)),
+            indicator: spec.indicator,
+            empty_side: spec.empty_side,
+            hatch: Color::TRANSPARENT,
+            diffstat: spec.diffstat,
+            file_gap: spec.file_gap,
+            page: c.page,
+            card: spec.card,
             version: 0,
         };
+        look.hatch = tint(look.empty_bg, c.text_base, if dark { 0.08 } else { 0.07 });
         let mut h = std::hash::DefaultHasher::new();
-        for c in [look.bg, look.text, look.add.bar, look.del.bar, look.accent, look.header_bg] {
+        for c in [look.bg, look.text, look.add.bar, look.del.bar, look.add.line, look.accent, look.header_bg, look.separator, look.gap_bg, look.empty_bg] {
             [c.r, c.g, c.b, c.a].map(f32::to_bits).hash(&mut h);
         }
         look.font.hash(&mut h);
         look.adv.to_bits().hash(&mut h);
         look.syntax.hash(&mut h);
+        (look.indicator, look.empty_side, look.diffstat, look.file_gap.to_bits(), look.card.map(f32::to_bits)).hash(&mut h);
+        [look.page.r, look.page.g, look.page.b, look.page.a].map(f32::to_bits).hash(&mut h);
         crate::tokens::kit::hash_anim_pair(look.hover_motion, &mut h);
         look.version = h.finish();
         look
@@ -193,6 +328,22 @@ impl Look {
             (false, Some(t)) => t.gutter,
             (false, None) => self.bg,
         }
+    }
+
+    /// Width of the bar at the gutter's left edge: none unless [`Indicator::Bars`].
+    pub(super) fn lead(&self) -> f32 {
+        if self.indicator == Indicator::Bars { super::BAR } else { 0.0 }
+    }
+
+    /// Width of the sign column after the numbers: none unless [`Indicator::Signs`].
+    pub(super) fn sign_w(&self) -> f32 {
+        if self.indicator == Indicator::Signs { (self.adv + 8.0).ceil() } else { 0.0 }
+    }
+
+    /// The height of [`Row::End`](crate::diff::state::Row): the card's foot, and the gap when
+    /// another file follows.
+    pub(super) fn end_h(&self, last: bool) -> f32 {
+        self.card.unwrap_or(0.0) + if last { 0.0 } else { self.file_gap }
     }
 
     /// The height of a code line: the code font's line height.
