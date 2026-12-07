@@ -176,7 +176,7 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
 }
 
 /// How big a sent picture is drawn: a square, cropped to fill it.
-const PICTURE: f32 = 160.0;
+const PICTURE: f32 = 112.0;
 
 /// What the person wrote, with the pictures they sent over it at the right, side by side; with
 /// no words, the pictures alone.
