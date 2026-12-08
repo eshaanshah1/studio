@@ -1,14 +1,17 @@
-//! Secrets an agent asks for: keys, tokens, passwords. Settled 2026-12-08 (Foundry's answer
-//! cards): a card of its own above the composer rather than docked in it, since the composer
-//! keeps drafts and sends messages and a secret belongs in neither. A head saying what is
-//! asked; each secret's name over its masked field, whose placeholder says what it is for; then
-//! a quiet line on where they go, Decline, and Save on the accent once anything is typed.
+//! Secrets an agent asks for: keys, tokens, passwords, docked in the composer as a question is
+//! (its frame is the composer's), though never answered from the composer's field. One quiet
+//! line saying how many are asked; a row each, the name in mono at the left and its masked field
+//! (a flat [`input`](crate::components::input)) filling the rest, the fields lined up as a grid;
+//! then a short note, Decline, and Save on the accent once anything is typed.
 
 use rune::{El, Tx, col, row, text};
 
 use crate::color::Colors;
-use crate::components::{Button, Kind, card};
-use crate::{icons, space, text as ty};
+use crate::components::{Button, Kind};
+use crate::{space, text as ty};
+
+/// How wide the names' column is, so each field starts at the same place.
+pub const NAME_W: f32 = 160.0;
 
 pub struct Secrets {
     key: String,
@@ -56,8 +59,16 @@ impl Secrets {
     }
 
     pub fn build<S: 'static>(self, c: &Colors, decline: impl Fn(&mut S, &mut Tx) + 'static, save: impl Fn(&mut S, &mut Tx) + 'static) -> El {
-        let head = row().key("head").w_full().gap(space::s2()).items_center().child(icons::balanced(&icons::LOCKED, icons::SIZE, c.text_muted)).child(text(self.title.clone()).font(ty::body_strong()).color(c.text).wrap().grow(1.0).min_w(0.0));
-        let fields = self.fields.into_iter().enumerate().map(|(i, (name, field))| col().key(format!("secret/{i}")).w_full().gap(space::s1()).child(text(name).font(ty::mono()).color(c.text)).child(field));
+        let head = text(self.title.clone()).font(ty::small_strong()).color(c.text_muted).single_line().key("head");
+        let rows = self.fields.into_iter().enumerate().map(|(i, (name, field))| {
+            row()
+                .key(format!("secret/{i}"))
+                .w_full()
+                .gap(space::s3())
+                .items_center()
+                .child(text(name).font(ty::mono()).color(c.text).single_line().w(NAME_W).min_w(0.0).key("name"))
+                .child(col().grow(1.0).min_w(0.0).child(field))
+        });
         let no = Button::new("secrets/decline", "Decline").kind(Kind::Ghost).build(c);
         let yes = Button::new("secrets/save", "Save").kind(Kind::Primary).build(c);
         let live = !self.sent;
@@ -65,10 +76,10 @@ impl Secrets {
         let yes = if live && self.typed { yes.on_press_tx(save) } else { yes.opacity(0.4).disabled(true) };
         let mut foot = row().key("foot").w_full().gap(space::s1_5()).items_center();
         foot = match self.note {
-            Some(n) => foot.child(text(n).font(ty::small()).color(c.text_faint).wrap().grow(1.0).min_w(0.0)),
+            Some(n) => foot.child(text(n).font(ty::small()).color(c.text_faint).single_line().grow(1.0).min_w(0.0)),
             None => foot.child(rune::el().grow(1.0)),
         };
-        let mut out = card(c, self.key).role("group").label(self.title).w_full().gap(space::s3()).child(head).children(fields).child(foot.child(no).child(yes));
+        let mut out = col().key(self.key).role("group").label(self.title).w_full().gap(space::s2()).child(head).children(rows).child(foot.child(no).child(yes));
         if let Some(f) = self.failed {
             out = out.child(text(f).font(ty::body()).color(c.text).wrap().key("failed"));
         }

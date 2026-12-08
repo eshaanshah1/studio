@@ -427,25 +427,27 @@ pub const QUESTION: Story = Story {
 
 pub const SECRETS: Story = Story {
     id: "secrets",
-    title: "Secrets card",
+    title: "Secrets",
     group: "Components",
-    summary: "Keys and tokens an agent asks for: each name over a masked field, then Decline or Save.",
-    usage: "On a card of its own above the composer, never in it: the composer keeps drafts and sends messages, and a secret belongs in neither.",
+    summary: "Keys and tokens an agent asks for: a row each, the name beside its masked field, then Decline or Save.",
+    usage: "Docked in the composer as a question is, though never answered from the composer's field. Return in the last field saves, as Save does.",
     controls: &[Control::toggle("typed", "Typed")],
     render: |a, dark| {
         use crate::views::secrets::Secrets;
         let c = Colors::new(dark);
-        let key = rune::TextEdit::new(if a.toggle("typed") { "sk_test_4eC39HqLyjWDarjtT1" } else { "" });
+        let key = rune::TextEdit::new(if a.toggle("typed") { "sample-key-0042" } else { "" });
         let secret = rune::TextEdit::default();
-        Secrets::new("story/secrets", "The session asks for 2 secrets")
-            .secret("STORAGE_KEY", input(&c, "story/secrets/0", &key, "To upload the test files to the staging bucket", Look::Sunk, |f| f.secure()))
-            .secret("STORAGE_SECRET", input(&c, "story/secrets/1", &secret, "The key's secret, for the same bucket", Look::Sunk, |f| f.secure()))
-            .note("Each is saved to a file for the session, never into the chat.")
+        let edit = rune::TextEdit::default();
+        let card = Secrets::new("story/secrets", "2 secrets for this session")
+            .secret("STORAGE_KEY", input(&c, "story/secrets/0", &key, "To upload the sample files to the test bucket", Look::Flat, |f| f.secure()))
+            .secret("STORAGE_SECRET", input(&c, "story/secrets/1", &secret, "The key's secret, for the same bucket", Look::Flat, |f| f.secure()))
+            .note("Never shown in the chat")
             .typed(a.toggle("typed"))
-            .build::<()>(&c, |_, _| {}, |_, _| {})
-            .w(560.0)
+            .build::<rune::TextEdit>(&c, |_, _| {}, |_, _| {});
+        let k = crate::views::composer::Composer::new("story/secrets/composer").placeholder("Message this session").dock(card);
+        rune::col().w(560.0).child(k.build::<rune::TextEdit>(&c, &edit, |s: &mut rune::TextEdit| s, |_, _| {}, |_, _| {}))
     },
-    code: |_| "Secrets::new(\"secrets\", \"The session asks for 2 secrets\")\n    .secret(\"STORAGE_KEY\", input(&c, \"key\", &s.key, why, Look::Sunk, |f| f.secure().on_edit(|s: &mut App| &mut s.key)))\n    .typed(!s.key.text.is_empty())\n    .build(&c, decline, save)".into(),
+    code: |_| "Composer::new(\"composer\").dock(\n    Secrets::new(\"secrets\", \"2 secrets for this session\")\n        .secret(\"STORAGE_KEY\", input(&c, \"key\", &s.key, why, Look::Flat, |f| f.secure().on_edit(|s: &mut App| &mut s.key).on_submit(save)))\n        .note(\"Never shown in the chat\")\n        .typed(!s.key.text.is_empty())\n        .build(&c, decline, save),\n)".into(),
 };
 
 pub const COMPOSER: Story = Story {

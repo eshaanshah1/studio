@@ -22,6 +22,17 @@ pub enum Kind {
     Reply(String),
     /// A tool the agent used, and what it acted on (a path, a command).
     Tool { name: String, detail: String },
+    /// A round of questions the person answered: theirs, so drawn as what they wrote.
+    Answered(Vec<Said>),
+}
+
+/// One question of an answered round and what was said to it: `answer` is None for one left
+/// unanswered, and `by` names who answered when it wasn't the person.
+#[derive(Clone, Debug)]
+pub struct Said {
+    pub asked: String,
+    pub answer: Option<String>,
+    pub by: Option<String>,
 }
 
 /// How much a word in a message's rows stands out: emphasis, not meaning, so the app decides
@@ -100,11 +111,13 @@ pub struct Turn {
     pub dimmed: bool,
     /// Pictures sent with it, drawn over the bubble.
     pub pictures: Vec<Pixels>,
+    /// On a tool: what the person answered when it asked first, at the end of its row.
+    pub mark: Option<String>,
 }
 
 impl Turn {
     fn of(kind: Kind) -> Turn {
-        Turn { kind, above: Vec::new(), below: Vec::new(), dimmed: false, pictures: Vec::new() }
+        Turn { kind, above: Vec::new(), below: Vec::new(), dimmed: false, pictures: Vec::new(), mark: None }
     }
 
     pub fn user(s: impl Into<String>) -> Turn {
@@ -117,6 +130,16 @@ impl Turn {
 
     pub fn tool(name: impl Into<String>, detail: impl Into<String>) -> Turn {
         Turn::of(Kind::Tool { name: name.into(), detail: detail.into() })
+    }
+
+    pub fn answered(said: Vec<Said>) -> Turn {
+        Turn::of(Kind::Answered(said))
+    }
+
+    /// What the person answered a tool that asked first ("Yes, this once", "No: not yet").
+    pub fn mark(mut self, words: impl Into<String>) -> Turn {
+        self.mark = Some(words.into());
+        self
     }
 
     /// Add to the row above the message.
@@ -161,15 +184,17 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
         let (body, end) = match &turns[i].kind {
             Kind::User(s) => (user_with(c, s, &turns[i].pictures), i),
             Kind::Reply(md) => (reply(c, md), i),
+            Kind::Answered(said) => (answered(c, said), i),
             Kind::Tool { .. } => {
                 let mut tools = Vec::new();
-                while let Some(Kind::Tool { name, detail }) = turns.get(i + tools.len()).map(|t| &t.kind) {
-                    tools.push((name.as_str(), detail.as_str()));
+                while let Some(t) = turns.get(i + tools.len()) {
+                    let Kind::Tool { name, detail } = &t.kind else { break };
+                    tools.push((name.as_str(), detail.as_str(), t.mark.as_deref()));
                 }
                 (tool_block(c, &tools), i + tools.len() - 1)
             }
         };
-        let mine = matches!(turns[i].kind, Kind::User(_));
+        let mine = matches!(turns[i].kind, Kind::User(_) | Kind::Answered(_));
         let mut turn = col().key(key).w_full().gap(space::s0_5()).hover_group();
         if !turns[i].above.is_empty() {
             turn = turn.child(items(c, "above", &turns[i].above, mine, i, &on_action));
@@ -207,18 +232,31 @@ pub fn user_with(c: &Colors, s: &str, pictures: &[Pixels]) -> El {
 /// What the person wrote: a bubble at the right, one step above the page, its corner by the
 /// edge squared off toward the speaker.
 pub fn user(c: &Colors, s: &str) -> El {
+    bubble(c, text(s.to_owned()).font(ty::body()).color(c.text).selectable(true).wrap())
+}
+
+/// The person's bubble around `inside`.
+fn bubble(c: &Colors, inside: El) -> El {
     let r = radius::lg();
-    let bubble = col()
-        .key("bubble")
-        .max_w(BUBBLE_MAX)
-        .min_w(0.0)
-        .px(space::s3())
-        .py(space::s2())
-        .fill(c.surface)
-        .border(1.0, c.border)
-        .corners([r, r, radius::sm() / 2.0, r])
-        .child(text(s.to_owned()).font(ty::body()).color(c.text).selectable(true).wrap());
+    let bubble = col().key("bubble").max_w(BUBBLE_MAX).min_w(0.0).px(space::s3()).py(space::s2()).fill(c.surface).border(1.0, c.border).corners([r, r, radius::sm() / 2.0, r]).child(inside);
     row().w_full().justify_end().child(bubble)
+}
+
+/// A round the person answered, in their bubble: each question small and faint over what was
+/// said to it, "not answered" for one left, and who answered when it wasn't the person.
+pub fn answered(c: &Colors, said: &[Said]) -> El {
+    let pairs = said.iter().enumerate().map(|(i, s)| {
+        let mut answer = row().key("answer").w_full().gap(space::s2()).items_center().flex_wrap();
+        answer = match &s.answer {
+            Some(a) => answer.child(text(a.clone()).font(ty::body()).color(c.text).selectable(true).wrap().min_w(0.0)),
+            None => answer.child(text("not answered").font(ty::body()).color(c.text_faint)),
+        };
+        if let Some(by) = &s.by {
+            answer = answer.child(text(by.clone()).font(ty::small()).color(c.text_faint).single_line());
+        }
+        col().key(format!("q{i}")).w_full().gap(space::s0_5()).child(text(s.asked.clone()).font(ty::small()).color(c.text_muted).wrap().key("asked")).child(answer)
+    });
+    bubble(c, col().w_full().gap(space::s3()).children(pairs))
 }
 
 /// What the agent wrote back: Markdown across the width, in the body face.
@@ -227,9 +265,13 @@ pub fn reply(c: &Colors, md: &str) -> El {
 }
 
 /// Tools the agent used, one row each, with hairlines above, between and below.
-pub fn tool_block(c: &Colors, tools: &[(&str, &str)]) -> El {
-    let rows = tools.iter().enumerate().map(|(i, (name, detail))| {
+pub fn tool_block(c: &Colors, tools: &[(&str, &str, Option<&str>)]) -> El {
+    let rows = tools.iter().enumerate().map(|(i, (name, detail, mark))| {
         let row = tool(c, &i.to_string(), name, detail);
+        let row = match mark {
+            Some(m) => row.child(answer_mark(c, m)),
+            None => row,
+        };
         if i > 0 { row.border_sides([1.0, 0.0, 0.0, 0.0], c.border) } else { row }
     });
     col().w_full().border_sides([1.0, 0.0, 1.0, 0.0], c.border).children(rows)
@@ -245,7 +287,16 @@ pub fn tool(c: &Colors, key: &str, name: &str, detail: &str) -> El {
         .items_center()
         .child(text("↳").font(ty::small()).color(c.text_faint).key("mark"))
         .child(text(name.to_owned()).font(ty::small_strong()).color(c.text).key("name"))
-        .child(text(detail.to_owned()).font(ty::mono()).color(c.text_muted).single_line().key("detail"))
+        .child(text(detail.to_owned()).font(ty::mono()).color(c.text_muted).truncate().grow(1.0).min_w(0.0).key("detail"))
+}
+
+/// How wide a tool row's answer grows before it is cut short.
+const MARK_MAX: f32 = 320.0;
+
+/// What the person answered a tool that asked first, at the end of its row: the person's mark,
+/// then their words. A no is their answer, not a failure, so it is drawn as a yes is.
+fn answer_mark(c: &Colors, words: &str) -> El {
+    row().key("answer").gap(space::s1()).items_center().max_w(MARK_MAX).min_w(0.0).child(icons::balanced(&icons::USER, icons::SIZE, c.text_faint)).child(text(words.to_owned()).font(ty::small()).color(c.text_muted).truncate().min_w(0.0))
 }
 
 /// A row above or below a message, on the speaker's side: its words with a dot between them,
