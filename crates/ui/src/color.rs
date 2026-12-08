@@ -78,7 +78,7 @@ impl Group {
             Group::Text => "Text and icons, from reading ink down to quiet hints.",
             Group::Lines => "Hairlines and dividers.",
             Group::States => "Fills laid over a row or button while it is hovered or selected.",
-            Group::Accent => "The one colour: the primary button, switches, the caret, focus. And what goes on it.",
+            Group::Accent => "The one colour: the primary button, switches, the caret, focus. And what goes on it. Beside it, hot: the ink of something about to cost more than it looks.",
             Group::Controls => "A control's track when off, and the thumb that slides on it.",
             Group::Overlays => "What dims the page under a dialog, and the shadow under raised things.",
             Group::Categories => "Six colours that tell things apart without ranking them: calendars, timeline blocks, people. Never for actions or state.",
@@ -112,7 +112,7 @@ const fn ok(l: f32, c: f32, h: f32) -> Oklch {
 const WHITE: Oklch = ok(1.0, 0.0, 0.0);
 const BLACK: Oklch = ok(0.0, 0.0, 0.0);
 
-pub const TOKENS: [Token; 21] = [
+pub const TOKENS: [Token; 22] = [
     // Settled 2026-12-05 (dark): cool grey, chosen over neutral, near-black and black.
     t("background", Group::Surfaces, ok(0.185, 0.004, 265.0), ok(0.958, 0.004, 265.0)),
     // Settled 2026-12-05 (dark): the current step, chosen over flat, subtle and lifted.
@@ -132,6 +132,10 @@ pub const TOKENS: [Token; 21] = [
     t("caret", Group::Accent, ok(0.72, 0.12, 262.0), ok(0.42, 0.073, 262.0)),
     // Text and icons on an accent fill: the primary button's label.
     t("on-accent", Group::Accent, WHITE, WHITE),
+    // Proposed 2026-12-08, for the composer's cold cache, as the person asked ("keep its colour"):
+    // the web's `--hot` (#db9300 dark, #a86e00 light), the ink of something about to cost more
+    // than it looks. Not a status: nothing else wears it yet.
+    t("hot", Group::Accent, ok(0.718, 0.152, 74.2), ok(0.585, 0.125, 72.9)),
     t("control", Group::Controls, WHITE.alpha(0.085), ok(0.2, 0.01, 265.0).alpha(0.24)),
     t("thumb", Group::Controls, ok(0.985, 0.0, 0.0), WHITE),
     t("scrim", Group::Overlays, BLACK.alpha(0.45), BLACK.alpha(0.2)),
@@ -185,6 +189,8 @@ pub struct Colors {
     pub accent: Color,
     pub on_accent: Color,
     pub caret: Color,
+    /// Something about to cost more than it looks: the cold cache.
+    pub hot: Color,
     pub control: Color,
     pub thumb: Color,
     pub scrim: Color,
@@ -209,6 +215,7 @@ impl Colors {
             accent: v("accent"),
             on_accent: v("on-accent"),
             caret: v("caret"),
+            hot: v("hot"),
             control: v("control"),
             thumb: v("thumb"),
             scrim: v("scrim"),

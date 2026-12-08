@@ -1,4 +1,5 @@
-//! The icons: IBM Carbon (Apache-2.0, see `icons/LICENSE`), drawn on a 32 grid.
+//! The icons: IBM Carbon (Apache-2.0, see `icons/LICENSE`), drawn on a 32 grid; and the web's
+//! snowflake, from Lucide (ISC), redrawn on the same grid.
 
 use rune::{Color, El, Icon, el};
 
@@ -95,8 +96,25 @@ carbon!(TERMINAL, "carbon-terminal", r#"<path fill="currentColor" d="M26 4.01H6a
 carbon!(LOGO_GIT, "carbon-logo-git", r#"<path fill="currentColor" d="M29.524 14.802L17.202 2.524a1.76 1.76 0 0 0-2.504 0L12.193 5.02L15.4 8.214c.801-.3 1.603 0 2.204.499c.6.599.801 1.398.5 2.196l3.106 3.095c.802-.3 1.603 0 2.204.499c.802.798.802 2.196 0 2.994c-.801.799-2.204.799-3.005 0a2.17 2.17 0 0 1-.501-2.296l-2.905-2.894v7.586c1.102.5 1.502 1.797 1.001 2.895c-.1.2-.2.4-.4.599c-.802.799-2.204.799-3.006 0s-.801-2.196 0-2.995c.2-.2.401-.4.702-.499v-7.686c-.3-.1-.501-.3-.702-.5a2.17 2.17 0 0 1-.5-2.295L10.89 6.218l-8.415 8.484c-.701.7-.701 1.797 0 2.596l12.222 12.178a1.76 1.76 0 0 0 2.504 0l12.222-12.178c.701-.7.701-1.797 0-2.596"/>"#);
 carbon!(LOGO_GITHUB, "carbon-logo-github", r#"<path fill="currentColor" fill-rule="evenodd" d="M16 2a14 14 0 0 0-4.43 27.28c.7.13 1-.3 1-.67v-2.38c-3.89.84-4.71-1.88-4.71-1.88a3.7 3.7 0 0 0-1.62-2.05c-1.27-.86.1-.85.1-.85a2.94 2.94 0 0 1 2.14 1.45a3 3 0 0 0 4.08 1.16a2.93 2.93 0 0 1 .88-1.87c-3.1-.36-6.37-1.56-6.37-6.92a5.4 5.4 0 0 1 1.44-3.76a5 5 0 0 1 .14-3.7s1.17-.38 3.85 1.43a13.3 13.3 0 0 1 7 0c2.67-1.81 3.84-1.43 3.84-1.43a5 5 0 0 1 .14 3.7a5.4 5.4 0 0 1 1.44 3.76c0 5.38-3.27 6.56-6.39 6.91a3.33 3.33 0 0 1 .95 2.59v3.84c0 .46.25.81 1 .67A14 14 0 0 0 16 2"/>"#);
 
+// For the composer's commands: the stash, files and sessions named with @, the next row, sending
+// later, a plugin's commands.
+carbon!(BOOKMARK, "carbon-bookmark", r#"<path fill="currentColor" d="M24 4v22.75l-7.1-3.59l-.9-.45l-.9.45L8 26.75V4zm0-2H8a2 2 0 0 0-2 2v26l10-5l10 5V4a2 2 0 0 0-2-2"/>"#);
+carbon!(DOCUMENT, "carbon-document", r#"<path fill="currentColor" d="m25.7 9.3l-7-7c-.2-.2-.4-.3-.7-.3H8c-1.1 0-2 .9-2 2v24c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V10c0-.3-.1-.5-.3-.7M18 4.4l5.6 5.6H18zM24 28H8V4h8v6c0 1.1.9 2 2 2h6z"/><path fill="currentColor" d="M10 22h12v2H10zm0-6h12v2H10z"/>"#);
+carbon!(CHAT, "carbon-chat", r#"<path fill="currentColor" d="M17.74 30L16 29l4-7h6a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9v2H6a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-4.84Z"/><path fill="currentColor" d="M8 10h16v2H8zm0 6h10v2H8z"/>"#);
+carbon!(LIST, "carbon-list", r#"<path fill="currentColor" d="M10 6h18v2H10zm0 18h18v2H10zm0-9h18v2H10zm-6 0h2v2H4zm0-9h2v2H4zm0 18h2v2H4z"/>"#);
+carbon!(ARROW_DOWN, "carbon-arrow-down", r#"<path fill="currentColor" d="M24.59 16.59L17 24.17V4h-2v20.17l-7.59-7.58L6 18l10 10l10-10z"/>"#);
+carbon!(PLUG, "carbon-plug", r#"<path fill="currentColor" d="M22 8h-1V2h-2v6h-6V2h-2v6h-1a2 2 0 0 0-2 2v6a8.01 8.01 0 0 0 7 7.93V30h2v-6.07A8.01 8.01 0 0 0 24 16v-6a2 2 0 0 0-2-2m0 8a6 6 0 0 1-12 0v-6h12Z"/>"#);
+carbon!(LIST_CHECKED, "carbon-list-checked", r#"<path fill="currentColor" d="M16 22h14v2H16zm-2-2.6L12.6 18L6 24.6L3.4 22L2 23.4l4 4zM16 8h14v2H16zm-2-2.6L12.6 4L6 10.6L3.4 8L2 9.4l4 4z"/>"#);
+carbon!(ACTIVITY, "carbon-activity", r#"<path fill="currentColor" d="M12 29a1 1 0 0 1-.92-.62L6.33 17H2v-2h5a1 1 0 0 1 .92.62L12 25.28l8.06-21.63A1 1 0 0 1 21 3a1 1 0 0 1 .93.68L25.72 15H30v2h-5a1 1 0 0 1-.95-.68L21 7l-8.06 21.35A1 1 0 0 1 12 29"/>"#);
+carbon!(TIMER, "carbon-timer", r#"<path fill="currentColor" d="M15 11h2v9h-2zm-2-9h6v2h-6z"/><path fill="currentColor" d="m28 9l-1.42-1.41l-2.25 2.25a10.94 10.94 0 1 0 1.18 1.65ZM16 26a9 9 0 1 1 9-9a9 9 0 0 1-9 9"/>"#);
+carbon!(ARROW_UP_RIGHT, "carbon-arrow-up-right", r#"<path fill="currentColor" d="M10 6v2h12.59L6 24.59L7.41 26L24 9.41V22h2V6z"/>"#);
+carbon!(ATTACHMENT, "carbon-attachment", r#"<path fill="currentColor" d="m28.1 18.9l-15-15c-2.5-2.6-6.6-2.6-9.2-.1s-2.6 6.7 0 9.2l.1.1L6.8 16l1.4-1.4l-2.9-2.9c-1.7-1.7-1.7-4.6 0-6.3s4.6-1.8 6.3-.1l.1.1l14.9 14.9c1.8 1.7 1.8 4.6.1 6.3c-1.7 1.8-4.6 1.8-6.3.1l-.1-.1l-7.4-7.4c-1-1-.9-2.6 0-3.5c1-.9 2.5-.9 3.5 0l4.1 4.1l1.4-1.4l-4.2-4.2c-1.8-1.7-4.6-1.6-6.3.2c-1.6 1.7-1.6 4.4 0 6.2l7.5 7.5c2.5 2.6 6.6 2.6 9.2.1s2.6-6.7 0-9.3c0 .1 0 0 0 0"/>"#);
+// The cold cache's mark: the web's snowflake (Lucide's, ISC), drawn on the 32 grid at Carbon's line
+// weight so it sits with the rest.
+carbon!(SNOWFLAKE, "foundry-snowflake", r#"<g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="scale(1.3333)"><path d="m10 20-1.25-2.5L6 18M10 4 8.75 6.5 6 6m8 14 1.25-2.5L18 18M14 4l1.25 2.5L18 6m-1 15-3-6h-4m7-12-3 6 1.5 3M2 12h6.5L10 9m10 1-1.5 2 1.5 2m2-2h-6.5L14 15M4 10l1.5 2L4 14m3 7 3-6-1.5-3M7 3l3 6h4"/></g>"#);
+
 /// Every icon, by name, for the Studio.
-pub static ALL: [(&str, &Icon); 44] = [
+pub static ALL: [(&str, &Icon); 56] = [
     ("home", &HOME),
     ("layers", &LAYERS),
     ("cube", &CUBE),
@@ -141,6 +159,18 @@ pub static ALL: [(&str, &Icon); 44] = [
     ("hashtag", &HASHTAG),
     ("package", &PACKAGE),
     ("bot", &BOT),
+    ("bookmark", &BOOKMARK),
+    ("document", &DOCUMENT),
+    ("chat", &CHAT),
+    ("list", &LIST),
+    ("arrow-down", &ARROW_DOWN),
+    ("plug", &PLUG),
+    ("list-checked", &LIST_CHECKED),
+    ("activity", &ACTIVITY),
+    ("timer", &TIMER),
+    ("arrow-up-right", &ARROW_UP_RIGHT),
+    ("attachment", &ATTACHMENT),
+    ("snowflake", &SNOWFLAKE),
 ];
 
 /// The source-control icons, by name, for the Studio.

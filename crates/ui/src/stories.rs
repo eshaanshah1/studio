@@ -582,8 +582,142 @@ pub const PICK: Story = Story {
 };
 
 pub fn all() -> Vec<Story> {
-    vec![BUTTON, INPUT, SELECT, MENU, CHIP, ROW_TOOL, FLOAT, PICK, METER, DATE_TIME, CHOICE_ROW, CHOICE_TILE, SEGMENTED, SWITCH, CARD, TIMELINE, COMPOSER, PERMISSION, QUESTION, SECRETS]
+    vec![BUTTON, INPUT, SELECT, MENU, CHIP, ROW_TOOL, FLOAT, PICK, METER, DATE_TIME, CHOICE_ROW, CHOICE_TILE, SEGMENTED, SWITCH, CARD, TIMELINE, SHELF, OFFER, HOVER_CARD, COMPOSER, PERMISSION, QUESTION, SECRETS, READING, ASIDE, SHELL]
 }
+
+pub const SHELF: Story = Story {
+    id: "shelf",
+    title: "Shelf",
+    group: "Components",
+    summary: "What is being typed, or was set aside, as rows over the composer, its full width.",
+    usage: "For `/` commands, `@` mentions, a mod's suggestions and the stash. Focus stays in the field: the arrows move the lit row, Return or Tab takes it, Esc closes. What was typed is answered in ink, the rest of a row muted. Two-line rows (a stashed draft and what it carries) set a taller row.",
+    controls: &[Control::choice("holds", "Holds", &["Commands", "Mentions", "Stash"])],
+    render: |a, dark| {
+        use crate::components::shelf::{PopupItem, PopupList, marked, shelf};
+        use crate::icons;
+        let c = Colors::new(dark);
+        let lead = |i: &'static rune::Icon| icons::balanced(i, 14.0, c.text_faint);
+        let (label, items, tall): (&str, Vec<PopupItem>, Option<f32>) = match a.choice("holds") {
+            "Mentions" => ("Sessions and files", vec![
+                PopupItem::new("s1", "Fix the flaky clock test").leading(lead(&icons::CHAT)).description("kiln"),
+                PopupItem::new("f1", "retry.rs").leading(lead(&icons::DOCUMENT)).label_with(marked(&c, "retry.rs", &[0, 1, 2])).description("src/upload"),
+                PopupItem::new("f2", "retry/").leading(lead(&icons::FOLDER)).label_with(marked(&c, "retry/", &[0, 1, 2])).description("src/net"),
+            ], None),
+            "Stash" => ("Stashed prompts", vec![
+                PopupItem::new("st1", "Try the importer on the 2GB fixture").description("orchard · Opus 5.5 · 20m"),
+                PopupItem::new("st2", "Write the release notes for 3.2").description("tidewater · Sonnet 5 · 3h"),
+            ], Some(52.0)),
+            _ => ("Commands", vec![
+                PopupItem::new("context", "/context").leading(lead(&icons::CUBE)).label_with(marked(&c, "/context", &[1, 2])).description("What is in the context window"),
+                PopupItem::new("compact", "/compact").leading(lead(&icons::TERMINAL)).label_with(marked(&c, "/compact", &[1, 2])).description("[instructions] · Clear the history but keep a summary"),
+                PopupItem::new("commit", "/commit").leading(lead(&icons::USER)).label_with(marked(&c, "/commit", &[1, 2])).description("Commit what is staged"),
+            ], None),
+        };
+        let mut layer = Vec::new();
+        shelf(&c, PopupList::<()>::new("story/shelf", "story/composer").label(label).items(items).active(Some(0)).open(true), 480.0, tall, &mut layer);
+        col().w(480.0).h(260.0).justify_end().child(rune::el().key("story/composer").w_full().h(space::s10()).radius(crate::radius::lg()).border(1.0, c.border)).children(layer)
+    },
+    code: |_| "shelf(&c, PopupList::new(\"commands\", \"composer\")\n    .label(\"Commands\")\n    .items(rows)\n    .active(s.lit)\n    .open(true)\n    .on_choose(take), composer_width, None, &mut layer)".to_owned(),
+};
+
+pub const OFFER: Story = Story {
+    id: "offer",
+    title: "Offer",
+    group: "Components",
+    summary: "One thing to do next, as a round pill in the row over the composer.",
+    usage: "For what the agent suggested saying, a step to open (the diff, a plan), or a time Send will obey. Its key rides on a tab over its corner only while it helps: Control held, or the pointer on the row. At most three, then the pair at the row's end.",
+    controls: &[Control::toggle("keys", "Keys shown"), Control::toggle("on", "A time chosen")],
+    render: |a, dark| {
+        use crate::components::offer::{Offer, half, pair};
+        use crate::icons;
+        let c = Colors::new(dark);
+        let k = |n: u8| a.toggle("keys").then(|| format!("⌃⇧{n}"));
+        row().w(640.0).gap(space::s2()).items_center().pt(space::s2())
+            .child(Offer::new("o1", "Review 3 changes").icon(&icons::FILE_DIFF).chord(k(1)).build(&c))
+            .child(Offer::new("o2", "Exponential, up to 30s").chord(k(2)).build(&c))
+            .child(Offer::new("o3", "After the 5-hour reset, 6:00pm").icon(&icons::TIMER).on(a.toggle("on")).build(&c))
+            .child(rune::el().grow(1.0))
+            .child(pair(&c, "nav", half(&c, "mine", &icons::LIST, "Your messages", false), half(&c, "end", &icons::ARROW_DOWN, "To the end", false)))
+    },
+    code: |a| format!("Offer::new(\"next/1\", \"Review 3 changes\")\n    .icon(&icons::FILE_DIFF)\n    .chord({})\n    .build(&c)", if a.toggle("keys") { "Some(\"⌃⇧1\".into())" } else { "None" }),
+};
+
+pub const HOVER_CARD: Story = Story {
+    id: "hover-card",
+    title: "Hover card",
+    group: "Components",
+    summary: "A few lines about something small, while the pointer is on it.",
+    usage: "For a glyph in the strip that means more than its tooltip can say: the cold cache. A heading and its figure, then the why, the last line faint. Anchored with `popover::anchored`.",
+    controls: &[],
+    render: |_, dark| {
+        let c = Colors::new(dark);
+        crate::components::hover_card(&c, "story/hover", "Next message rewrites the cache", Some("84k"), &["Idle 12m, past the 5m it was cached for.", "A rewrite bills the prompt at the cache write price, not the read price."])
+    },
+    code: |_| "hover_card(&c, \"cache/why\", \"Next message rewrites the cache\", Some(\"84k\"), &[reason, \"A rewrite bills…\"])".to_owned(),
+};
+
+pub const READING: Story = Story {
+    id: "reading",
+    title: "Reading",
+    group: "Views",
+    summary: "What the app answered a command with itself, as a region of the transcript.",
+    usage: "For `/context` and `/usage`: a name and figure, a line under them, and one picture, a field of dots told apart by brightness. `/status` and `/permissions` are plain facts, a list.",
+    controls: &[Control::choice("reads", "Reads", &["Context", "Usage", "Status"])],
+    render: |a, dark| {
+        use crate::views::reading::{INNER, facts, field, foot, legend, reading, window};
+        let c = Colors::new(dark);
+        let s = |x: &str| x.to_owned();
+        match a.choice("reads") {
+            "Usage" => reading(&c, "r", "This session", "$3.8600", "Max plan · 2 windows", vec![
+                col().gap(space::s2()).child(window(&c, "5-hour", "49% · 6:00pm", 0.49, None)).child(window(&c, "7-day", "85% · Fri 1:30am", 0.85, Some(c.hot))),
+                col().w_full().pt(space::s2()).border_sides([1.0, 0.0, 0.0, 0.0], c.border).child(legend(&c, &[(s("This session"), s("18%"), 0.92), (s("Profile cold start"), s("6%"), 0.78)])),
+            ]),
+            "Status" => facts(&c, "r", "/status", &[(s("Folder"), s("~/dev/lantern")), (s("Model"), s("Opus 5.5")), (s("Effort"), s("high")), (s("Permissions"), s("Ask first"))]),
+            _ => reading(&c, "r", "Context", "84.2k / 200k", "42% of the window · compacts at 160k", vec![
+                field(&c, &[(186, 0.92), (48, 0.78), (20, 0.66), (10, 0.55)], 72, 9, INNER, 54.0, None),
+                legend(&c, &[(s("Messages"), s("57.7k"), 0.92), (s("Tools"), s("14.8k"), 0.78), (s("System prompt"), s("6.1k"), 0.66), (s("MCP tools"), s("3.2k"), 0.55)]),
+                foot(&c, vec![s("AGENTS.md 1.6k"), s("MCP tools (deferred) 4.1k")]),
+            ]),
+        }
+    },
+    code: |_| "reading(&c, \"reading/context\", \"Context\", &figure, &meta, vec![field(..), legend(..)])".to_owned(),
+};
+
+pub const ASIDE: Story = Story {
+    id: "aside",
+    title: "Aside",
+    group: "Views",
+    summary: "A side question over the composer, never part of the work.",
+    usage: "For `/btw`: asked while the agent works, answered beside it, gone on Esc or the close. The session never sees it, and the aside says so.",
+    controls: &[Control::toggle("answered", "Answered")],
+    render: |a, dark| {
+        use crate::views::aside::{Answer, aside};
+        let c = Colors::new(dark);
+        let answer = if a.toggle("answered") { Answer::Said("Yes: `MAX_RETRY_WAIT` in `src/upload/policy.rs`, read once at start.") } else { Answer::Waiting };
+        col().w(560.0).child(aside(&c, "aside", "is the retry cap configurable anywhere?", answer))
+    },
+    code: |_| "aside(&c, \"aside\", &question, Answer::Said(&answer))".to_owned(),
+};
+
+pub const SHELL: Story = Story {
+    id: "shell",
+    title: "Shell",
+    group: "Views",
+    summary: "A command the person ran with `!`, and what it printed.",
+    usage: "On the person's side, in a neutral code bubble so it reads as run rather than said. While it runs, its clock and Stop; once done, how it ended only when that is worth saying.",
+    controls: &[Control::choice("ran", "Ran", &["Done", "Running", "Failed"])],
+    render: |a, dark| {
+        use crate::views::shell::{Ran, shell};
+        let c = Colors::new(dark);
+        let ran = match a.choice("ran") {
+            "Running" => Ran::Running { took: "0:14", hand: 0.25 },
+            "Failed" => Ran::Done { ending: Some("exit 1"), failed: Some(crate::color::value("rose", dark).color()) },
+            _ => Ran::Done { ending: None, failed: None },
+        };
+        col().w(560.0).child(shell(&c, "shell", "git status -sb", "## retry-backoff\n M src/upload/client.rs\n?? src/upload/retry.rs", ran))
+    },
+    code: |_| "shell(&c, \"shell/1\", &command, &printed, Ran::Done { ending, failed })".to_owned(),
+};
 
 
 #[cfg(test)]

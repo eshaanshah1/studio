@@ -29,11 +29,12 @@ pub struct Composer {
     busy: bool,
     ready: bool,
     field: Option<Box<dyn FnOnce(El) -> El>>,
+    send: Option<Box<dyn FnOnce(El) -> El>>,
 }
 
 impl Composer {
     pub fn new(key: impl Into<String>) -> Composer {
-        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), attachments: Vec::new(), dock: None, note: None, busy: false, ready: false, field: None }
+        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), attachments: Vec::new(), dock: None, note: None, busy: false, ready: false, field: None, send: None }
     }
 
     /// Shown while the field is empty, and its name for assistive tech.
@@ -72,6 +73,13 @@ impl Composer {
     /// text does (`on_input_paste`, `on_drop_files`), say.
     pub fn field(mut self, f: impl FnOnce(El) -> El + 'static) -> Self {
         self.field = Some(Box::new(f));
+        self
+    }
+
+    /// Adds to Send (keyed `send`) before it is placed: what else it does on the pointer or a
+    /// secondary press (a menu of other ways to send).
+    pub fn send(mut self, f: impl FnOnce(El) -> El + 'static) -> Self {
+        self.send = Some(Box::new(f));
         self
     }
 
@@ -153,6 +161,11 @@ impl Composer {
             } else {
                 b.help("Send").cursor(Cursor::Pointer).press_brightness(0.9).on_press_tx(move |s: &mut S, tx: &mut Tx| go(s, tx))
             }
+        };
+
+        let button = match self.send.take() {
+            Some(f) => f(button),
+            None => button,
         };
 
         // Nothing for the strip to hold, and the field is the whole composer.
