@@ -213,7 +213,7 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
         let (body, end) = match &turns[i].kind {
             Kind::User(s) => match &turns[i].found {
                 Some(q) if turns[i].pictures.is_empty() => (bubble(c, found_text(c, s, q)), i),
-                _ => (user_with(c, s, &turns[i].pictures), i),
+                _ => (sent_with(c, s, &turns[i].pictures, i, &on_action), i),
             },
             Kind::Reply(md) => match &turns[i].found {
                 Some(q) => (reply_found(c, md, q), i),
@@ -253,15 +253,44 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
 /// How big a sent picture is drawn: a square, cropped to fill it.
 const PICTURE: f32 = 112.0;
 
+/// The action a press on a sent picture is heard as, by its place: `picture/0` the first. As
+/// many as a message can carry.
+pub const PICTURES: [&str; 8] = ["picture/0", "picture/1", "picture/2", "picture/3", "picture/4", "picture/5", "picture/6", "picture/7"];
+
+/// What the person wrote with its pictures, each a press `on_action` hears as [`PICTURES`].
+fn sent_with<S: 'static>(c: &Colors, s: &str, pictures: &[Pixels], turn: usize, on_action: &OnAction<S>) -> El {
+    let shots = pictures.iter().enumerate().map(|(i, p)| {
+        let shot = shot(c, i, p);
+        match PICTURES.get(i) {
+            Some(&id) => {
+                let cb = on_action.clone();
+                shot.role("button").label("Open the picture").cursor(Cursor::ZoomIn).on_press_tx(move |st: &mut S, tx: &mut Tx| cb(st, turn, id, tx))
+            }
+            None => shot,
+        }
+    });
+    over(c, s, shots.collect())
+}
+
+fn shot(c: &Colors, i: usize, p: &Pixels) -> El {
+    el().key(format!("p{i}")).size(PICTURE, PICTURE).radius(radius::lg()).clip_rounded(radius::lg()).border(1.0, c.border).pixels_fit(p, SurfaceFit::Fill)
+}
+
 /// What the person wrote, with the pictures they sent over it at the right, side by side; with
 /// no words, the pictures alone.
 pub fn user_with(c: &Colors, s: &str, pictures: &[Pixels]) -> El {
     if pictures.is_empty() {
         return user(c, s);
     }
-    let shots = row().key("pictures").gap(space::s1()).justify_end().children(pictures.iter().enumerate().map(|(i, p)| {
-        el().key(format!("p{i}")).size(PICTURE, PICTURE).radius(radius::lg()).clip_rounded(radius::lg()).border(1.0, c.border).pixels_fit(p, SurfaceFit::Fill)
-    }));
+    over(c, s, pictures.iter().enumerate().map(|(i, p)| shot(c, i, p)).collect())
+}
+
+/// The words with the pictures over them at the right; with no words, the pictures alone.
+fn over(c: &Colors, s: &str, shots: Vec<El>) -> El {
+    if shots.is_empty() {
+        return user(c, s);
+    }
+    let shots = row().key("pictures").gap(space::s1()).justify_end().children(shots);
     let mut out = col().w_full().items_end().gap(space::s1()).child(row().w_full().justify_end().child(shots));
     if !s.trim().is_empty() {
         out = out.child(user(c, s));
