@@ -356,7 +356,15 @@ fn items<S: 'static>(c: &Colors, key: &str, items: &[Item], mine: bool, turn: us
         }
     }
     let r = row().key(key.to_owned()).w_full().h(22.0).gap(space::s2()).items_center();
-    if mine { r.justify_end().child(actions).child(words) } else { r.child(words).child(actions) }
+    // With no words, the first glyph stands on the message's edge: the button's inset hangs
+    // outside it rather than pushing the glyph in.
+    let inset = (22.0 - 14.0) / 2.0;
+    match (mine, any_words) {
+        (true, true) => r.justify_end().child(actions).child(words),
+        (true, false) => r.justify_end().child(actions.mr(-inset)),
+        (false, true) => r.child(words).child(actions),
+        (false, false) => r.child(actions.ml(-inset)),
+    }
 }
 
 /// An action's small icon button.
