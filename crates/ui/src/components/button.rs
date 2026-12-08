@@ -26,11 +26,12 @@ pub struct Button {
     icon: Option<&'static Icon>,
     kind: Kind,
     icon_only: bool,
+    hint: Option<String>,
 }
 
 impl Button {
     pub fn new(key: impl Into<String>, label: impl Into<String>) -> Button {
-        Button { key: key.into(), label: label.into(), icon: None, kind: Kind::Secondary, icon_only: false }
+        Button { key: key.into(), label: label.into(), icon: None, kind: Kind::Secondary, icon_only: false, hint: None }
     }
 
     pub fn icon(mut self, icon: &'static Icon) -> Self {
@@ -41,6 +42,12 @@ impl Button {
     /// Shows only the icon; the label is still read out.
     pub fn icon_only(mut self) -> Self {
         self.icon_only = true;
+        self
+    }
+
+    /// The key that presses it, quiet after the label: a digit on one of several answers, say.
+    pub fn hint(mut self, key: impl Into<String>) -> Self {
+        self.hint = Some(key.into());
         self
     }
 
@@ -81,6 +88,11 @@ impl Button {
         }
         if !self.icon_only {
             b = b.child(text(self.label).font(ty::small_strong()).color(ink));
+            if let Some(h) = self.hint {
+                // Quieter than the label: its ink at half strength on the accent, faint elsewhere.
+                let hint = text(h).font(ty::small()).single_line();
+                b = b.child(if self.kind == Kind::Primary { hint.color(ink).opacity(0.6) } else { hint.color(c.text_faint) });
+            }
         }
         b
     }

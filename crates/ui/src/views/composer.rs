@@ -3,7 +3,9 @@
 //! composer and what isn't. On top, the field on the surface, growing with what's written, Send
 //! on its last line; below a hairline, a strip on the page's colour holding whatever tools the
 //! app gives it (attach, a model, a mode) and a note at the far end. Given neither, there is no
-//! strip: the field is the whole composer.
+//! strip: the field is the whole composer. Something the person has to answer before going on (a
+//! question, a call waiting for a yes) docks on top, inside the outline, with one rule under it:
+//! the field beneath is where they answer it in their own words.
 
 use std::rc::Rc;
 
@@ -22,6 +24,7 @@ pub struct Composer {
     placeholder: String,
     tools: Vec<El>,
     attachments: Vec<El>,
+    dock: Option<El>,
     note: Option<String>,
     busy: bool,
     ready: bool,
@@ -30,7 +33,7 @@ pub struct Composer {
 
 impl Composer {
     pub fn new(key: impl Into<String>) -> Composer {
-        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), attachments: Vec::new(), note: None, busy: false, ready: false, field: None }
+        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), attachments: Vec::new(), dock: None, note: None, busy: false, ready: false, field: None }
     }
 
     /// Shown while the field is empty, and its name for assistive tech.
@@ -49,6 +52,13 @@ impl Composer {
     /// composer grows to hold it.
     pub fn attachment(mut self, e: El) -> Self {
         self.attachments.push(e);
+        self
+    }
+
+    /// Something docked on top, over the attachments and the field, wall to wall with a rule
+    /// under it: a card the person answers before the conversation goes on.
+    pub fn dock(mut self, e: El) -> Self {
+        self.dock = Some(e);
         self
     }
 
@@ -160,6 +170,9 @@ impl Composer {
             .child(button);
         // What goes with the message sits above its words, and the surface grows to hold it.
         let mut top = col().key("top").w_full().fill(c.surface).corners(if bare { [r - 1.0; 4] } else { [r - 1.0, r - 1.0, 0.0, 0.0] });
+        if let Some(d) = self.dock.take() {
+            top = top.child(col().key("dock").w_full().px(space::s3()).pt(space::s3()).pb(space::s3()).border_sides([0.0, 0.0, 1.0, 0.0], c.border).child(d));
+        }
         if !self.attachments.is_empty() {
             top = top.child(row().key("attachments").w_full().flex_wrap().gap(space::s2()).px(space::s3()).pt(space::s3()).children(self.attachments));
         }

@@ -3,7 +3,7 @@
 use rune::{El, row, text};
 
 use crate::color::Colors;
-use crate::components::{Block, BlockStyle, Button, Chip, Choice, Kind, Lane, Look, Menu, MenuItem, Timeline, Trigger, input, menu, select, card, segmented, switch};
+use crate::components::{Block, BlockStyle, Button, Chip, Choice, ChoiceRow, ChoiceTile, Kind, Lane, Look, Menu, MenuItem, Timeline, Trigger, input, menu, select, card, segmented, switch};
 use crate::story::{Args, Control, Story};
 use crate::{space, text as ty};
 
@@ -25,9 +25,13 @@ pub const BUTTON: Story = Story {
         Control::choice("kind", "Kind", &["Secondary", "Primary", "Ghost"]),
         Control::toggle("icon", "Icon"),
         Control::toggle("icon_only", "Icon only"),
+        Control::toggle("hint", "Key hint"),
     ],
     render: |a, dark| {
         let mut b = Button::new("story/button", "New palette").kind(kind(a.choice("kind")));
+        if a.toggle("hint") {
+            b = b.hint("1");
+        }
         if a.toggle("icon") || a.toggle("icon_only") {
             b = b.icon(&crate::icons::ADD);
         }
@@ -46,6 +50,9 @@ pub const BUTTON: Story = Story {
         }
         if a.toggle("icon_only") {
             s += "\n    .icon_only()";
+        }
+        if a.toggle("hint") {
+            s += "\n    .hint(\"1\")";
         }
         s + "\n    .build(&c)\n    .on_press(|s: &mut App| ..)"
     },
@@ -288,8 +295,207 @@ pub const TIMELINE: Story = Story {
     },
 };
 
+pub const CHOICE_ROW: Story = Story {
+    id: "choice-row",
+    title: "Choice row",
+    group: "Components",
+    summary: "One option of several to pick from: its words, what picking it means, and the key that picks it.",
+    usage: "For a question's options, one row each. The square fills once picked; the row the keys are on lifts as the pointer would lift it. Options that carry a picture want tiles.",
+    controls: &[Control::toggle("picked", "Picked"), Control::toggle("lit", "Lit"), Control::toggle("tag", "Tagged"), Control::toggle("disabled", "Disabled")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        let mut r = ChoiceRow::new("story/choice", "5 tries").detail("Rides out a few minutes of a bad link").hint("2").picked(a.toggle("picked")).lit(a.toggle("lit")).disabled(a.toggle("disabled"));
+        if a.toggle("tag") {
+            r = r.tag("Suggested");
+        }
+        rune::col().w(360.0).child(r.build(&c))
+    },
+    code: |a| {
+        let tag = if a.toggle("tag") { "\n    .tag(\"Suggested\")" } else { "" };
+        format!("ChoiceRow::new(\"tries/5\", \"5 tries\")\n    .detail(\"Rides out a few minutes of a bad link\"){tag}\n    .hint(\"2\")\n    .picked({})\n    .lit({})\n    .build(&c)\n    .on_press(|s: &mut App| ..)", a.toggle("picked"), a.toggle("lit"))
+    },
+};
+
+pub const CHOICE_TILE: Story = Story {
+    id: "choice-tile",
+    title: "Choice tile",
+    group: "Components",
+    summary: "An option picked by looking at it: its picture over its words.",
+    usage: "For options that each carry a picture (a mockup, a screenshot). Lay them in a row, each growing to an equal share; the question card puts three to a row.",
+    controls: &[Control::toggle("picked", "Picked"), Control::toggle("lit", "Lit")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        let tile = |key: &str, label: &str, hue: usize, picked: bool, lit: bool| ChoiceTile::new(key, label, rune::el().fill(c.categories[hue])).hint(key.chars().last().map(String::from).unwrap_or_default()).picked(picked).lit(lit).build(&c);
+        row().w(480.0).gap(space::s1_5()).child(tile("story/tile/1", "A drawing and a line", 3, a.toggle("picked"), a.toggle("lit"))).child(tile("story/tile/2", "Words alone", 1, false, false))
+    },
+    code: |a| format!("ChoiceTile::new(\"art\", \"A drawing and a line\", el().pixels_fit(&picture, SurfaceFit::Fill))\n    .hint(\"1\")\n    .picked({})\n    .lit({})\n    .build(&c)\n    .on_press(|s: &mut App| ..)", a.toggle("picked"), a.toggle("lit")),
+};
+
+const STORY_PATCH: &str = "diff --git a/src/upload/client.rs b/src/upload/client.rs
+--- a/src/upload/client.rs
++++ b/src/upload/client.rs
+@@ -12,3 +12,6 @@ impl Uploader {
+     pub fn send(&self, file: &File) -> Result<Receipt> {
+-        self.client.put(&self.url, file).send()
++        retry(MAX_WAIT, || {
++            self.client.put(&self.url, file).send()
++        })
+     }
+";
+
+pub const PERMISSION: Story = Story {
+    id: "permission",
+    title: "Permission card",
+    group: "Components",
+    summary: "A call waiting for a yes: what it would run or change, why it stopped, and the answers in key order.",
+    usage: "Docked in the composer while an agent waits on the person. The first answer is the one to take, on the accent; the others say how far a yes reaches. A no in words is typed in the composer's field under it.",
+    controls: &[Control::choice("body", "Body", &["Command", "Edit", "Plan"]), Control::toggle("reason", "Reason"), Control::toggle("failed", "Failed")],
+    render: |a, dark| {
+        use crate::views::permission::{Permission, code};
+        let c = Colors::new(dark);
+        let answer = |key: &str, label: &str, n: &str, k: Kind| Button::new(format!("story/permission/{key}"), label).kind(k).hint(n).build(&c);
+        let p = match a.choice("body") {
+            "Edit" => {
+                let st = rune_kit::diff::DiffState::new(rune_kit::diff::parse(STORY_PATCH));
+                let diff = crate::views::diff::diff_bare(&st, &c, "story/permission/diff", |s: &rune_kit::diff::DiffState| s, |s: &mut rune_kit::diff::DiffState| s);
+                Permission::new("story/permission", &crate::icons::FILE_DIFF, "upload/client.rs", "Edit")
+                    .body_sized(rune::col().w_full().h(180.0).child(diff))
+                    .answer(answer("allow", "Allow once", "1", Kind::Primary))
+                    .answer(answer("always", "Accept every edit this session", "2", Kind::Secondary))
+                    .answer(answer("deny", "Deny", "3", Kind::Secondary))
+            }
+            "Plan" => Permission::new("story/permission", &rune_kit::glyphs::FILE_TEXT, "Retry uploads with backoff", "Plan")
+                .body(crate::views::chat::reply(&c, "1. Wrap `Uploader::send` in a loop that doubles the wait.\n2. Retry only timeouts and 5xx answers.\n3. Add a test that fakes two timeouts."))
+                .answer(answer("allow", "Start on it", "1", Kind::Primary))
+                .answer(answer("always", "Start, and accept every edit", "2", Kind::Secondary))
+                .answer(answer("deny", "Keep planning", "3", Kind::Secondary)),
+            _ => Permission::new("story/permission", &crate::icons::TERMINAL, "Commit and push the retry work", "Bash")
+                .body(code(&c, "git commit -am \"Retry uploads\"\n&& git push -u origin retry-uploads"))
+                .answer(answer("allow", "Allow once", "1", Kind::Primary))
+                .answer(answer("always", "Always allow git push in this repo", "2", Kind::Secondary))
+                .answer(answer("deny", "Deny", "3", Kind::Secondary)),
+        };
+        let p = if a.toggle("reason") { p.reason("A hook in this repo asks before anything is pushed.") } else { p };
+        let p = if a.toggle("failed") { p.failed("Your answer didn't arrive. Try again.") } else { p };
+        rune::col().w(560.0).child(p.build(&c))
+    },
+    code: |a| {
+        let body = match a.choice("body") {
+            "Edit" => ".body_sized(col().h(180.0).child(diff_bare(s, &c, \"call/diff\", get, get_mut)))",
+            "Plan" => ".body(reply(&c, &plan))",
+            _ => ".body(code(&c, &command))",
+        };
+        format!("Permission::new(\"call\", &icons::TERMINAL, title, \"Bash\")\n    {body}\n    .answer(Button::new(\"allow\", \"Allow once\").kind(Kind::Primary).hint(\"1\").build(&c).on_press(allow))\n    .answer(Button::new(\"deny\", \"Deny\").hint(\"2\").build(&c).on_press(deny))\n    .build(&c)")
+    },
+};
+
+pub const QUESTION: Story = Story {
+    id: "question",
+    title: "Question card",
+    group: "Components",
+    summary: "A round of questions, one at a time: the question, its choices, and the moves through the round.",
+    usage: "Docked in the composer while an agent waits on an answer; the composer's field is the person's own answer. Picking answers a one-pick question; a multi-pick one, or a round of several, ends with Send.",
+    controls: &[Control::choice("choices", "Choices", &["Rows", "Tiles"]), Control::toggle("multi", "Any number"), Control::toggle("round", "Several"), Control::toggle("folded", "Folded")],
+    render: |a, dark| {
+        use crate::views::question::Question;
+        let c = Colors::new(dark);
+        let multi = a.toggle("multi");
+        let mut q = Question::new("story/question", "How many tries before an upload gives up?").multi(multi).folded(a.toggle("folded"));
+        if a.toggle("round") {
+            q = q.at(1, 3);
+        }
+        if a.choice("choices") == "Tiles" {
+            for (i, (label, hue)) in [("A drawing and a line", 3), ("Words alone", 1), ("First steps", 2)].into_iter().enumerate() {
+                q = q.tile(ChoiceTile::new(format!("story/question/{i}"), label, rune::el().fill(c.categories[hue])).hint((i + 1).to_string()).picked(i == 0).build(&c));
+            }
+        } else {
+            for (i, (label, detail)) in [("3 tries", "Gives up within a minute"), ("5 tries", "Rides out a few minutes of a bad link"), ("Until cancelled", "Never gives up on its own")].into_iter().enumerate() {
+                let r = ChoiceRow::new(format!("story/question/{i}"), label).detail(detail).hint((i + 1).to_string()).picked(i == 1 || (multi && i == 0));
+                q = q.choice(if i == 1 { r.tag("Suggested") } else { r }.build(&c));
+            }
+        }
+        if multi || a.toggle("round") {
+            q = q.send(Button::new("story/question/send", if a.toggle("round") { "Next" } else { "Send" }).kind(Kind::Primary).build(&c));
+        }
+        rune::col().w(560.0).child(q.build::<()>(&c, |_, _, _| {}))
+    },
+    code: |a| {
+        let round = if a.toggle("round") { "\n    .at(1, 3)" } else { "" };
+        format!("Question::new(\"ask\", text)\n    .multi({}){round}\n    .choice(ChoiceRow::new(\"5\", \"5 tries\").hint(\"2\").build(&c).on_press(pick))\n    .send(Button::new(\"send\", \"Send\").kind(Kind::Primary).build(&c).on_press(send))\n    .build(&c, |s: &mut App, m, _| s.moved(m))", a.toggle("multi"))
+    },
+};
+
+pub const SECRETS: Story = Story {
+    id: "secrets",
+    title: "Secrets card",
+    group: "Components",
+    summary: "Keys and tokens an agent asks for: each name over a masked field, then Decline or Save.",
+    usage: "On a card of its own above the composer, never in it: the composer keeps drafts and sends messages, and a secret belongs in neither.",
+    controls: &[Control::toggle("typed", "Typed")],
+    render: |a, dark| {
+        use crate::views::secrets::Secrets;
+        let c = Colors::new(dark);
+        let key = rune::TextEdit::new(if a.toggle("typed") { "sk_test_4eC39HqLyjWDarjtT1" } else { "" });
+        let secret = rune::TextEdit::default();
+        Secrets::new("story/secrets", "The session asks for 2 secrets")
+            .secret("STORAGE_KEY", input(&c, "story/secrets/0", &key, "To upload the test files to the staging bucket", Look::Sunk, |f| f.secure()))
+            .secret("STORAGE_SECRET", input(&c, "story/secrets/1", &secret, "The key's secret, for the same bucket", Look::Sunk, |f| f.secure()))
+            .note("Each is saved to a file for the session, never into the chat.")
+            .typed(a.toggle("typed"))
+            .build::<()>(&c, |_, _| {}, |_, _| {})
+            .w(560.0)
+    },
+    code: |_| "Secrets::new(\"secrets\", \"The session asks for 2 secrets\")\n    .secret(\"STORAGE_KEY\", input(&c, \"key\", &s.key, why, Look::Sunk, |f| f.secure().on_edit(|s: &mut App| &mut s.key)))\n    .typed(!s.key.text.is_empty())\n    .build(&c, decline, save)".into(),
+};
+
+pub const COMPOSER: Story = Story {
+    id: "composer",
+    title: "Composer",
+    group: "Components",
+    summary: "Where the person writes to an agent: the field, Send, and a strip of tools under it.",
+    usage: "One per conversation, at its foot. Something the person answers before going on (a question, a call waiting for a yes) docks on top, and the field under it is where they answer in their own words.",
+    controls: &[Control::toggle("dock", "Docked card")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        let edit = rune::TextEdit::default();
+        let mut k = crate::views::composer::Composer::new("story/composer").placeholder(if a.toggle("dock") { "Or tell it what to do instead" } else { "Message this session" }).tool(crate::views::composer::tool(&c, "story/composer/attach", &crate::icons::ADD, "Attach"));
+        if a.toggle("dock") {
+            k = k.dock(
+                crate::views::permission::Permission::new("story/composer/call", &crate::icons::TERMINAL, "Run the upload tests", "Bash")
+                    .body(crate::views::permission::code(&c, "cargo test -p uploads"))
+                    .answer(Button::new("story/composer/allow", "Allow once").kind(Kind::Primary).hint("1").build(&c))
+                    .answer(Button::new("story/composer/deny", "Deny").hint("2").build(&c))
+                    .build(&c),
+            );
+        }
+        rune::col().w(560.0).child(k.build::<rune::TextEdit>(&c, &edit, |s: &mut rune::TextEdit| s, |_, _| {}, |_, _| {}))
+    },
+    code: |a| {
+        let dock = if a.toggle("dock") { "\n    .dock(Permission::new(..).build(&c))" } else { "" };
+        format!("Composer::new(\"composer\")\n    .placeholder(\"Message this session\"){dock}\n    .tool(tool(&c, \"attach\", &icons::ADD, \"Attach\"))\n    .build(&c, &s.draft, |s: &mut App| &mut s.draft, send, stop)")
+    },
+};
+
 /// Every component's story, in sidebar order.
 pub fn all() -> Vec<Story> {
-    vec![BUTTON, INPUT, SELECT, MENU, CHIP, SEGMENTED, SWITCH, CARD, TIMELINE]
+    vec![BUTTON, INPUT, SELECT, MENU, CHIP, CHOICE_ROW, CHOICE_TILE, SEGMENTED, SWITCH, CARD, TIMELINE, COMPOSER, PERMISSION, QUESTION, SECRETS]
 }
 
+
+#[cfg(test)]
+mod tests {
+    use crate::story::Args;
+
+    /// Every state of every story builds: its controls are the ones it reads.
+    #[test]
+    fn every_combination_renders() {
+        for s in super::all() {
+            for i in 0..s.combinations() {
+                let a = Args::new(&s, i);
+                let _ = (s.render)(&a, true);
+                let _ = (s.render)(&a, false);
+                let _ = (s.code)(&a);
+            }
+        }
+    }
+}
