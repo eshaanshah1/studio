@@ -8,8 +8,8 @@
 
 use std::rc::Rc;
 
-use rune::{Cursor, El, Icon, Pixels, SurfaceFit, Tx, col, el, row, text};
-use rune_kit::{Markdown, MarkdownStyle};
+use rune::{Cursor, El, Icon, Pixels, Span, SurfaceFit, Tx, col, el, rich, row, text};
+use rune_kit::{Case, Markdown, MarkdownStyle};
 
 use crate::color::Colors;
 use crate::kit::kit;
@@ -127,11 +127,13 @@ pub struct Turn {
     pub pictures: Vec<Pixels>,
     /// On a tool: what the person answered when it asked first, at the end of its row.
     pub mark: Option<String>,
+    /// What a search is looking for: its matches in the words drawn on the `found` ground.
+    pub found: Option<String>,
 }
 
 impl Turn {
     fn of(kind: Kind) -> Turn {
-        Turn { kind, above: Vec::new(), below: Vec::new(), corner: Vec::new(), dimmed: false, pictures: Vec::new(), mark: None }
+        Turn { kind, above: Vec::new(), below: Vec::new(), corner: Vec::new(), dimmed: false, pictures: Vec::new(), mark: None, found: None }
     }
 
     pub fn user(s: impl Into<String>) -> Turn {
@@ -185,6 +187,13 @@ impl Turn {
         self.dimmed = on;
         self
     }
+
+    /// Marks what a search is looking for wherever it is in the words, until it is let go.
+    pub fn found(mut self, query: impl Into<String>) -> Turn {
+        let q = query.into();
+        self.found = (!q.trim().is_empty()).then_some(q);
+        self
+    }
 }
 
 /// Called with the turn's index and the action's id when an action in a row is pressed.
@@ -202,8 +211,14 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
     while i < turns.len() {
         let key = format!("t{i}");
         let (body, end) = match &turns[i].kind {
-            Kind::User(s) => (user_with(c, s, &turns[i].pictures), i),
-            Kind::Reply(md) => (reply(c, md), i),
+            Kind::User(s) => match &turns[i].found {
+                Some(q) if turns[i].pictures.is_empty() => (bubble(c, found_text(c, s, q)), i),
+                _ => (user_with(c, s, &turns[i].pictures), i),
+            },
+            Kind::Reply(md) => match &turns[i].found {
+                Some(q) => (reply_found(c, md, q), i),
+                None => (reply(c, md), i),
+            },
             Kind::Answered(said) => (answered(c, said), i),
             Kind::Tool { .. } => {
                 let mut tools = Vec::new();
@@ -287,6 +302,29 @@ pub fn answered(c: &Colors, said: &[Said]) -> El {
 /// What the agent wrote back: Markdown across the width, in the body face.
 pub fn reply(c: &Colors, md: &str) -> El {
     col().w_full().child(Markdown::new(md.to_owned()).selectable(true).render(&style(c)))
+}
+
+/// A reply with what a search looks for marked on the `found` ground.
+pub fn reply_found(c: &Colors, md: &str, query: &str) -> El {
+    let marks = rune_kit::markdown::find(md, query, Case::Insensitive);
+    let style = style(c).highlight_bg(c.found).highlight_fg(Some(c.text));
+    col().w_full().child(Markdown::new(md.to_owned()).highlights(marks).selectable(true).render(&style))
+}
+
+/// Plain words with every match of `query` on the `found` ground, ignoring case.
+pub fn found_text(c: &Colors, words: &str, query: &str) -> El {
+    let (lower, q) = (words.to_lowercase(), query.trim().to_lowercase());
+    let mut spans = Vec::new();
+    // Lowercasing can change a text's length; then nothing is marked rather than the wrong bytes.
+    if !q.is_empty() && lower.len() == words.len() {
+        let mut from = 0;
+        while let Some(at) = lower[from..].find(&q) {
+            let start = from + at;
+            spans.push(Span::new(start, start + q.len()).bg(c.found, radius::sm() / 2.0));
+            from = start + q.len();
+        }
+    }
+    rich(words.to_owned(), spans).font(ty::body()).color(c.text).selectable(true).wrap()
 }
 
 /// Tools the agent used, one row each, with hairlines above, between and below.

@@ -113,8 +113,10 @@ carbon!(ATTACHMENT, "carbon-attachment", r#"<path fill="currentColor" d="m28.1 1
 // weight so it sits with the rest.
 carbon!(SNOWFLAKE, "foundry-snowflake", r#"<g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="scale(1.3333)"><path d="m10 20-1.25-2.5L6 18M10 4 8.75 6.5 6 6m8 14 1.25-2.5L18 18M14 4l1.25 2.5L18 6m-1 15-3-6h-4m7-12-3 6 1.5 3M2 12h6.5L10 9m10 1-1.5 2 1.5 2m2-2h-6.5L14 15M4 10l1.5 2L4 14m3 7 3-6-1.5-3M7 3l3 6h4"/></g>"#);
 
+carbon!(QUOTES, "carbon-quotes", r#"<path fill="currentColor" d="M12 15H6.11A9 9 0 0 1 10 8.86l1.79-1.2L10.69 6L8.9 7.2A11 11 0 0 0 4 16.35V23a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2m14 0h-5.89A9 9 0 0 1 24 8.86l1.79-1.2L24.7 6l-1.8 1.2a11 11 0 0 0-4.9 9.15V23a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2"/>"#);
+
 /// Every icon, by name, for the Studio.
-pub static ALL: [(&str, &Icon); 56] = [
+pub static ALL: [(&str, &Icon); 57] = [
     ("home", &HOME),
     ("layers", &LAYERS),
     ("cube", &CUBE),
@@ -171,6 +173,7 @@ pub static ALL: [(&str, &Icon); 56] = [
     ("arrow-up-right", &ARROW_UP_RIGHT),
     ("attachment", &ATTACHMENT),
     ("snowflake", &SNOWFLAKE),
+    ("quotes", &QUOTES),
 ];
 
 /// The source-control icons, by name, for the Studio.

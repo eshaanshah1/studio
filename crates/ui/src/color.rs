@@ -77,7 +77,7 @@ impl Group {
             Group::Surfaces => "The page, and what sits one step above it: cards, panels, menus.",
             Group::Text => "Text and icons, from reading ink down to quiet hints.",
             Group::Lines => "Hairlines and dividers.",
-            Group::States => "Fills laid over a row or button while it is hovered or selected.",
+            Group::States => "Fills laid over a row or button while it is hovered or selected, and behind the words a search found.",
             Group::Accent => "The one colour: the primary button, switches, the caret, focus. And what goes on it. Beside it, hot: the ink of something about to cost more than it looks.",
             Group::Controls => "A control's track when off, and the thumb that slides on it.",
             Group::Overlays => "What dims the page under a dialog, and the shadow under raised things.",
@@ -112,7 +112,7 @@ const fn ok(l: f32, c: f32, h: f32) -> Oklch {
 const WHITE: Oklch = ok(1.0, 0.0, 0.0);
 const BLACK: Oklch = ok(0.0, 0.0, 0.0);
 
-pub const TOKENS: [Token; 22] = [
+pub const TOKENS: [Token; 23] = [
     // Settled 2026-12-05 (dark): cool grey, chosen over neutral, near-black and black.
     t("background", Group::Surfaces, ok(0.185, 0.004, 265.0), ok(0.958, 0.004, 265.0)),
     // Settled 2026-12-05 (dark): the current step, chosen over flat, subtle and lifted.
@@ -124,6 +124,10 @@ pub const TOKENS: [Token; 22] = [
     t("border", Group::Lines, WHITE.alpha(0.055), BLACK.alpha(0.13)),
     t("hover", Group::States, WHITE.alpha(0.05), BLACK.alpha(0.045)),
     t("selected", Group::States, WHITE.alpha(0.075), BLACK.alpha(0.065)),
+    // Proposed 2026-12-08, as the person asked ("make it yellow so it's obvious"): the fill behind
+    // the words a search found, as a find bar marks them. A clear yellow, greener than `hot`'s
+    // amber, that the reading ink stays sharp on: see-through on the dark page, near solid on the light.
+    t("found", Group::States, ok(0.86, 0.165, 100.0).alpha(0.4), ok(0.91, 0.17, 102.0).alpha(0.85)),
     // Settled 2026-12-05: navy with 20% beige mixed in (oklab), so a softened navy rather than a
     // bright blue. The same value reads on both backgrounds.
     t("accent", Group::Accent, ok(0.42, 0.073, 262.0), ok(0.42, 0.073, 262.0)),
@@ -186,6 +190,8 @@ pub struct Colors {
     pub border: Color,
     pub hover: Color,
     pub selected: Color,
+    /// Behind the words a search found, while the search is open.
+    pub found: Color,
     pub accent: Color,
     pub on_accent: Color,
     pub caret: Color,
@@ -212,6 +218,7 @@ impl Colors {
             border: v("border"),
             hover: v("hover"),
             selected: v("selected"),
+            found: v("found"),
             accent: v("accent"),
             on_accent: v("on-accent"),
             caret: v("caret"),
