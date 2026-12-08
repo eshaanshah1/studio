@@ -263,7 +263,7 @@ pub fn user(c: &Colors, s: &str) -> El {
 /// The person's bubble around `inside`.
 fn bubble(c: &Colors, inside: El) -> El {
     let r = radius::lg();
-    let bubble = col().key("bubble").max_w(BUBBLE_MAX).min_w(0.0).px(space::s3()).py(space::s2()).fill(c.surface).border(1.0, c.border).corners([r, r, radius::sm() / 2.0, r]).child(inside);
+    let bubble = col().key("bubble").max_w(BUBBLE_MAX).min_w(0.0).shrink().px(space::s3()).py(space::s2()).fill(c.surface).border(1.0, c.border).corners([r, r, radius::sm() / 2.0, r]).child(inside);
     row().w_full().justify_end().child(bubble)
 }
 
