@@ -39,11 +39,12 @@ pub struct Button {
     icon_only: bool,
     hint: Option<String>,
     small: bool,
+    muted: bool,
 }
 
 impl Button {
     pub fn new(key: impl Into<String>, label: impl Into<String>) -> Button {
-        Button { key: key.into(), label: label.into(), icon: None, kind: Kind::Secondary, icon_only: false, hint: None, small: false }
+        Button { key: key.into(), label: label.into(), icon: None, kind: Kind::Secondary, icon_only: false, hint: None, small: false, muted: false }
     }
 
     pub fn icon(mut self, icon: &'static Icon) -> Self {
@@ -70,6 +71,14 @@ impl Button {
         self
     }
 
+    /// A ghost whose label and icon read a step back, in the muted ink: moves that sit under
+    /// words the eye should land on first (a comment's Edit, Reply, Resolve). Only for
+    /// [`Kind::Ghost`]; the filled kinds keep their ink.
+    pub fn muted(mut self) -> Self {
+        self.muted = true;
+        self
+    }
+
     pub fn kind(mut self, kind: Kind) -> Self {
         self.kind = kind;
         self
@@ -79,7 +88,7 @@ impl Button {
         let (fill, ink, hover) = match self.kind {
             Kind::Primary => (Some(c.accent), c.on_accent, Color::TRANSPARENT),
             Kind::Secondary => (Some(c.surface), c.text, Color::TRANSPARENT),
-            Kind::Ghost => (None, c.text, c.hover),
+            Kind::Ghost => (None, if self.muted { c.text_muted } else { c.text }, c.hover),
         };
         let small = self.small;
         let (height, icon) = if small { (SMALL, SMALL_ICON) } else { (HEIGHT, crate::icons::SIZE) };
