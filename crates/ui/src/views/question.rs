@@ -135,7 +135,7 @@ impl Question {
             head = head.child(step(at));
         }
         head = head.child(ghost("fold", "Fold the question", &icons::CHEVRON_DOWN, Move::Fold, true));
-        let mut out = group.gap(space::s2()).child(head).child(text(self.text).font(ty::body_strong()).color(c.text).wrap().key("text"));
+        let mut out = group.gap(space::s2()).child(head).child(text(self.text).font(ty::body_strong()).color(c.text).wrap().key("asked"));
         if let Some(x) = self.context {
             out = out.child(text(x).font(ty::small()).color(c.text_muted).wrap().key("context"));
         }
