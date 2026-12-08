@@ -21,7 +21,7 @@ pub fn lip(c: &Colors, key: &str, words: &str, more: usize, moves: Vec<El>, open
         .items_center()
         .corners([radius::lg(), radius::lg(), 0.0, 0.0])
         .fill(c.background)
-        .border(1.0, c.border)
+        .border_sides([1.0, 1.0, 0.0, 1.0], c.border)
         .child(icons::balanced(&icons::PLUG, 12.0, c.text_faint))
         .child(text(words.to_owned()).font(ty::small()).color(c.text_muted).truncate().grow(1.0).min_w(0.0));
     if more > 0 {
