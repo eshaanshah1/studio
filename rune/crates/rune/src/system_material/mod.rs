@@ -444,6 +444,7 @@ pub(crate) struct PresentFlag {
     materials: bool,
     live: bool,
     launch: bool,
+    web: bool,
     written: bool,
 }
 
@@ -479,8 +480,14 @@ impl PresentFlag {
         self.write()
     }
 
+    /// Web pages (`El::web`) moving with the drawable switched on or off. The value to write, when it changed.
+    pub(crate) fn web(&mut self, on: bool) -> Option<bool> {
+        self.web = on;
+        self.write()
+    }
+
     fn write(&mut self) -> Option<bool> {
-        let on = self.moving || self.materials || self.live || self.launch;
+        let on = self.moving || self.materials || self.live || self.launch || self.web;
         (on != self.written).then(|| { self.written = on; on })
     }
 }

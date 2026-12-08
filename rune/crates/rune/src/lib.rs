@@ -29,6 +29,7 @@ mod system_material;
 #[cfg(all(test, target_os = "macos"))]
 mod testing;
 mod web_image;
+mod web_view;
 mod window;
 
 pub mod app_drag;
@@ -714,6 +715,9 @@ pub use video::Video;
 pub use video::probe_media;
 pub use web_image::WebImageClip;
 pub use web_image::WebImageDraw;
+pub use web_view::MAX_LIVE_WEB_VIEWS;
+pub use web_view::WebPhase;
+pub use web_view::WebView;
 /// `wgpu` types for [`Compositor`], [`Frame`] and [`GpuHandle`], so compositors stay on the same
 /// `wgpu` version and features Rune built with.
 pub use wgpu;
