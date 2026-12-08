@@ -2,7 +2,7 @@
 //! it. The question with its `/btw`, a close in the corner, then the answer as a reply reads, and
 //! a line saying the session did not see it. While it is answered, the clock and "Answering".
 
-use rune::{El, Span, col, rich, row, text};
+use rune::{El, Span, Tx, col, rich, row, text};
 
 use crate::color::Colors;
 use crate::components::button::{Button, Kind};
@@ -16,12 +16,12 @@ pub enum Answer<'a> {
     Failed(&'a str),
 }
 
-/// `question` as asked (without its `/btw`), and where its answer is. The close is keyed
-/// `{key}/close`.
-pub fn aside(c: &Colors, key: &str, question: &str, answer: Answer) -> El {
+/// `question` as asked (without its `/btw`), and where its answer is. The close, keyed
+/// `{key}/close`, calls `on_close`.
+pub fn aside<S: 'static>(c: &Colors, key: &str, question: &str, answer: Answer, on_close: impl Fn(&mut S, &mut Tx) + 'static) -> El {
     let q = format!("/btw {question}");
     let asked = rich(q, vec![Span::new(0, 4).mono().color(c.text_faint)]).font(ty::body()).color(c.text_muted).wrap().grow(1.0).min_w(0.0);
-    let close = Button::new(format!("{key}/close"), "Dismiss").icon(&icons::CLOSE).icon_only().kind(Kind::Ghost).build(c);
+    let close = Button::new(format!("{key}/close"), "Dismiss").icon(&icons::CLOSE).icon_only().kind(Kind::Ghost).build(c).on_press_tx(on_close);
     let out = col()
         .key(key.to_owned())
         .w_full()

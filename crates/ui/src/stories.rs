@@ -694,9 +694,9 @@ pub const ASIDE: Story = Story {
         use crate::views::aside::{Answer, aside};
         let c = Colors::new(dark);
         let answer = if a.toggle("answered") { Answer::Said("Yes: `MAX_RETRY_WAIT` in `src/upload/policy.rs`, read once at start.") } else { Answer::Waiting };
-        col().w(560.0).child(aside(&c, "aside", "is the retry cap configurable anywhere?", answer))
+        col().w(560.0).child(aside(&c, "aside", "is the retry cap configurable anywhere?", answer, |_: &mut (), _| {}))
     },
-    code: |_| "aside(&c, \"aside\", &question, Answer::Said(&answer))".to_owned(),
+    code: |_| "aside(&c, \"aside\", &question, Answer::Said(&answer), |s: &mut App, _| s.dismiss())".to_owned(),
 };
 
 pub const SHELL: Story = Story {
@@ -707,10 +707,10 @@ pub const SHELL: Story = Story {
     usage: "On the person's side, in a neutral code bubble so it reads as run rather than said. While it runs, its clock and Stop; once done, how it ended only when that is worth saying.",
     controls: &[Control::choice("ran", "Ran", &["Done", "Running", "Failed"])],
     render: |a, dark| {
-        use crate::views::shell::{Ran, shell};
+        use crate::views::shell::{Ran, shell, stop};
         let c = Colors::new(dark);
         let ran = match a.choice("ran") {
-            "Running" => Ran::Running { took: "0:14", hand: 0.25 },
+            "Running" => Ran::Running { took: "0:14", hand: 0.25, stop: stop(&c, "shell") },
             "Failed" => Ran::Done { ending: Some("exit 1"), failed: Some(crate::color::value("rose", dark).color()) },
             _ => Ran::Done { ending: None, failed: None },
         };
