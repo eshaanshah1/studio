@@ -1,0 +1,1 @@
+- rune-kit: `MenuItem::lead` stands in the row's icon column (after a leading check, lined up with the other rows' icons) instead of before the check, and asks for the column as an icon does.

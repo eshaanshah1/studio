@@ -92,7 +92,8 @@ impl MenuItem {
         self.icon = Some(i);
         self
     }
-    /// Anything before the label (an avatar, …).
+    /// Anything before the label (an avatar, an app's icon), in the icon's column: after the
+    /// check when the menu leads with checks, lined up with the other rows' icons.
     pub fn lead(mut self, e: El) -> Self {
         self.lead = Some(e);
         self
@@ -246,7 +247,7 @@ impl MenuItem {
 
     /// Whether this row puts something in a leading check-and-icon column.
     pub(super) fn wants_lead_column(&self) -> bool {
-        self.icon.is_some() || self.checked.is_some()
+        self.icon.is_some() || self.lead.is_some() || self.checked.is_some()
     }
 
     pub(super) fn build(self, k: &Kit, style: MenuStyle, fallback_key: String, row_hover: Option<RowHover>, tree: &Closers, layer: &mut Vec<El>) -> El {
@@ -270,9 +271,6 @@ impl MenuItem {
         // its intrinsic width (no `grow(1.0)`, whose zero flex-basis would leave the menu at its
         // minimum width) while still shrinking when the surface clamps to a narrow window.
         let mut content = row().key("content").shrink().min_w(0.0).gap(8.0).center_y().a11y_hidden();
-        if let Some(l) = self.lead {
-            content = content.child(l);
-        }
         let icon_ink = if danger {
             c.danger.fg
         } else if standard {
@@ -285,10 +283,13 @@ impl MenuItem {
         if let Some(on) = leading_check {
             let mark = icon(k.glyph.check_small, 14.0).color(icon_ink).opacity(if on { 1.0 } else { 0.0 });
             content = content.child(el().key("indicator").size(14.0, 14.0).center().child(mark));
-        } else if lead_column && self.icon.is_none() {
+        } else if lead_column && self.icon.is_none() && self.lead.is_none() {
             content = content.child(el().key("lead-slot").size(14.0, 14.0));
         }
-        if let Some(i) = self.icon {
+        // What leads the row (an app's icon, an avatar) stands in the icon's column.
+        if let Some(l) = self.lead {
+            content = content.child(l);
+        } else if let Some(i) = self.icon {
             content = content.child(icon(i, 14.0).key("icon").color(icon_ink));
         }
         let label = text(self.label).key("label").font(font).color(ink).truncate();
@@ -460,4 +461,4 @@ impl MenuItem {
         e
     }
 }
-
+

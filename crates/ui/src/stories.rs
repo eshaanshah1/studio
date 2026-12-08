@@ -1,9 +1,9 @@
 //! The components' stories, for the Studio.
 
-use rune::{El, row, text};
+use rune::{El, col, row, text};
 
 use crate::color::Colors;
-use crate::components::{Block, BlockStyle, Button, Chip, RowTool, date_time, Choice, ChoiceRow, ChoiceTile, Kind, Lane, Look, Menu, MenuItem, Timeline, Trigger, input, menu, select, card, segmented, switch};
+use crate::components::{Float, pick, Block, BlockStyle, Button, Chip, RowTool, date_time, Choice, ChoiceRow, ChoiceTile, Kind, Lane, Look, Menu, MenuItem, Timeline, Trigger, input, menu, select, card, segmented, switch};
 use crate::story::{Args, Control, Story};
 use crate::{space, text as ty};
 
@@ -518,8 +518,71 @@ pub const DATE_TIME: Story = Story {
     },
 };
 
+pub const FLOAT: Story = Story {
+    id: "float",
+    title: "Float",
+    group: "Components",
+    summary: "A few words and one way back, floating just over what they are about.",
+    usage: "For the moment after something that can still be taken back (a settle, a snooze, a link made), just over the composer, gone when the moment passes. One action at most, a ghost button with its key. Not for news that wants an answer: that docks in the composer.",
+    controls: &[Control::choice("says", "Says", &["Settled", "Snoozed", "Copied"])],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        let f = match a.choice("says") {
+            "Snoozed" => Float::new("story/float", "Snoozed till 5:12 pm").action("Keep it", Some("⌘Z")),
+            "Copied" => Float::new("story/float", "Guest link copied").action("Undo", None),
+            _ => Float::new("story/float", "Settled").action("Keep it", Some("⌘Z")),
+        };
+        row().child(f.build(&c, |_: &mut ()| {}))
+    },
+    code: |a| {
+        let (words, action) = match a.choice("says") {
+            "Snoozed" => ("Snoozed till 5:12 pm", "\"Keep it\", Some(\"⌘Z\")"),
+            "Copied" => ("Guest link copied", "\"Undo\", None"),
+            _ => ("Settled", "\"Keep it\", Some(\"⌘Z\")"),
+        };
+        format!("Float::new(\"undo\", \"{words}\")\n    .action({action})\n    .build(&c, |s: &mut App| s.undo())")
+    },
+};
+
+pub const METER: Story = Story {
+    id: "meter",
+    title: "Meter",
+    group: "Components",
+    summary: "How much of something is used: a budget as a clock, what a process holds as a trace.",
+    usage: "For usage in a side pane, a row of them. The clock's arc is what is spent and its hand how far through its window it is; ink it only when it runs ahead of its pace. The trace is the last minute, never coloured.",
+    controls: &[Control::toggle("hot", "Ahead of pace")],
+    render: |a, dark| {
+        use crate::components::meter::{clock, reading, trace};
+        let c = Colors::new(dark);
+        let hot = a.toggle("hot").then(|| crate::color::value("rose", dark).color());
+        col()
+            .w(300.0)
+            .child(row().w_full().justify_between().child(reading(&c, "ctx", clock(&c, 0.42, None, None), "42%", "Context", None)).child(reading(&c, "5h", clock(&c, 0.71, Some(0.55), hot), "71%", "5h", hot)).child(reading(&c, "7d", clock(&c, 0.23, Some(0.4), None), "23%", "7d", None)))
+            .child(row().w_full().justify_between().child(reading(&c, "cpu", trace(&c, &[0.2, 0.3, 0.25, 0.9, 1.0, 0.8, 0.6, 0.7, 0.4, 0.5]), "140%", "CPU", None)).child(reading(&c, "mem", trace(&c, &[0.5, 0.52, 0.55, 0.6, 0.62, 0.7, 0.72, 0.74]), "1.2G", "Memory", None)))
+    },
+    code: |a| {
+        let hot = if a.toggle("hot") { "Some(danger)" } else { "None" };
+        format!("reading(&c, \"5h\", clock(&c, 0.71, Some(0.55), {hot}), \"71%\", \"5h\", {hot})\nreading(&c, \"cpu\", trace(&c, &samples), \"140%\", \"CPU\", None)")
+    },
+};
+
+pub const PICK: Story = Story {
+    id: "pick",
+    title: "Pick",
+    group: "Components",
+    summary: "A choice made inside a sentence, as small as the words around it.",
+    usage: "For a setting said as a sentence (\"Commits as Personal · lands on main\"), where a field would shout. Opens a menu; lit while it is open. A form of its own wants a select.",
+    controls: &[Control::toggle("open", "Open")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        let say = |w: &str| text(w.to_owned()).font(crate::text::small()).color(c.text_faint);
+        row().gap(space::s0_5()).items_center().child(say("Commits as")).child(pick(&c, "story/pick", "Commit as", "Personal", a.toggle("open"))).child(say("· lands on")).child(pick(&c, "story/pick-base", "Lands on", "main", false))
+    },
+    code: |a| format!("pick(&c, \"profile\", \"Commit as\", \"Personal\", {})", a.toggle("open")),
+};
+
 pub fn all() -> Vec<Story> {
-    vec![BUTTON, INPUT, SELECT, MENU, CHIP, ROW_TOOL, DATE_TIME, CHOICE_ROW, CHOICE_TILE, SEGMENTED, SWITCH, CARD, TIMELINE, COMPOSER, PERMISSION, QUESTION, SECRETS]
+    vec![BUTTON, INPUT, SELECT, MENU, CHIP, ROW_TOOL, FLOAT, PICK, METER, DATE_TIME, CHOICE_ROW, CHOICE_TILE, SEGMENTED, SWITCH, CARD, TIMELINE, COMPOSER, PERMISSION, QUESTION, SECRETS]
 }
 
 

@@ -2,7 +2,9 @@
 //! prose across the width (Markdown, so code, lists and links read as they would in a doc), and
 //! the tools the agent used as hairline rows between them. Any message can have a row above and a
 //! row below of words and actions, whatever the app needs them to say (who sent it, that it's
-//! queued, when it was read; copy it, link to it), and can be dimmed.
+//! queued, when it was read; copy it, link to it), and can be dimmed. What the person wrote can
+//! also carry its actions in a small float over its bubble's top corner, as the replies carry
+//! theirs in the row below.
 
 use std::rc::Rc;
 
@@ -56,7 +58,8 @@ pub enum Item {
     /// Something to do, shown while the pointer is on the message (or always, when `shown`):
     /// `id` comes back to the app's handler, `label` names it for assistive tech and its hover
     /// help.
-    Action { id: &'static str, icon: &'static Icon, label: String, shown: bool },
+    /// `key` names its button, so a menu it opens can anchor to it.
+    Action { id: &'static str, icon: &'static Icon, label: String, shown: bool, key: Option<String> },
 }
 
 impl Item {
@@ -65,7 +68,15 @@ impl Item {
     }
 
     pub fn action(id: &'static str, icon: &'static Icon, label: impl Into<String>) -> Item {
-        Item::Action { id, icon, label: label.into(), shown: false }
+        Item::Action { id, icon, label: label.into(), shown: false, key: None }
+    }
+
+    /// The action's button keyed `k`, for a menu it opens to anchor to.
+    pub fn key(mut self, k: impl Into<String>) -> Item {
+        if let Item::Action { key, .. } = &mut self {
+            *key = Some(k.into());
+        }
+        self
     }
 
     /// An icon before the words (an action has its own).
@@ -107,6 +118,9 @@ pub struct Turn {
     pub kind: Kind,
     pub above: Vec<Item>,
     pub below: Vec<Item>,
+    /// On what the person wrote: actions in a small float over the bubble's top corner, shown
+    /// while the pointer is on the message (or one has focus), as the row below shows a reply's.
+    pub corner: Vec<Item>,
     /// Drawn faded, its rows kept clear.
     pub dimmed: bool,
     /// Pictures sent with it, drawn over the bubble.
@@ -117,7 +131,7 @@ pub struct Turn {
 
 impl Turn {
     fn of(kind: Kind) -> Turn {
-        Turn { kind, above: Vec::new(), below: Vec::new(), dimmed: false, pictures: Vec::new(), mark: None }
+        Turn { kind, above: Vec::new(), below: Vec::new(), corner: Vec::new(), dimmed: false, pictures: Vec::new(), mark: None }
     }
 
     pub fn user(s: impl Into<String>) -> Turn {
@@ -151,6 +165,12 @@ impl Turn {
     /// Add to the row below the message.
     pub fn below(mut self, item: Item) -> Turn {
         self.below.push(item);
+        self
+    }
+
+    /// Add to the float over the bubble's top corner (what the person wrote only).
+    pub fn corner(mut self, item: Item) -> Turn {
+        self.corner.push(item);
         self
     }
 
@@ -200,6 +220,11 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
             turn = turn.child(items(c, "above", &turns[i].above, mine, i, &on_action));
         }
         let body = if turns[i].dimmed { body.opacity(0.5) } else { body };
+        let body = if mine && !turns[i].corner.is_empty() {
+            col().w_full().child(body).child(corner(c, &turns[i].corner, i, &on_action))
+        } else {
+            body
+        };
         turn = turn.child(body.key("body"));
         if !turns[end].below.is_empty() {
             turn = turn.child(items(c, "below", &turns[end].below, mine, end, &on_action));
@@ -324,27 +349,51 @@ fn items<S: 'static>(c: &Colors, key: &str, items: &[Item], mine: bool, turn: us
                 }
                 words = words.child(w.child(text(s.clone()).font(font).color(color)));
             }
-            Item::Action { id, icon, label, shown } => {
-                let (id, cb) = (*id, on_action.clone());
-                let b = row()
-                    .key(format!("i{i}"))
-                    .size(22.0, 22.0)
-                    .center()
-                    .radius(radius::sm())
-                    .hover(c.hover)
-                    .cursor(Cursor::Pointer)
-                    .role("button")
-                    .label(label.clone())
-                    .help(label.clone())
-                    .focusable(true)
-                    .on_press_tx(move |s: &mut S, tx: &mut Tx| cb(s, turn, id, tx))
-                    .child(icons::balanced(icon, 14.0, c.text_muted));
+            Item::Action { shown, .. } => {
+                let b = action(c, i, item, turn, on_action);
                 actions = actions.child(if *shown { b } else { b.group_opacity(0.0, 1.0) });
             }
         }
     }
     let r = row().key(key.to_owned()).w_full().h(22.0).gap(space::s2()).items_center();
     if mine { r.justify_end().child(actions).child(words) } else { r.child(words).child(actions) }
+}
+
+/// An action's small icon button.
+fn action<S: 'static>(c: &Colors, i: usize, item: &Item, turn: usize, on_action: &OnAction<S>) -> El {
+    let Item::Action { id, icon, label, key, .. } = item else { return el() };
+    let (id, cb) = (*id, on_action.clone());
+    row()
+        .key(key.clone().unwrap_or_else(|| format!("i{i}")))
+        .size(22.0, 22.0)
+        .center()
+        .radius(radius::sm())
+        .hover(c.hover)
+        .cursor(Cursor::Pointer)
+        .role("button")
+        .label(label.clone())
+        .help(label.clone())
+        .focusable(true)
+        .on_press_tx(move |s: &mut S, tx: &mut Tx| cb(s, turn, id, tx))
+        .child(icons::balanced(icon, 14.0, c.text_muted))
+}
+
+/// The float over the person's bubble: its actions side by side on the page's surface, pinned
+/// over the bubble's top corner at the speaker's edge. It shows while the pointer is on the
+/// message, or while one of its actions is held shown (its menu open).
+fn corner<S: 'static>(c: &Colors, items: &[Item], turn: usize, on_action: &OnAction<S>) -> El {
+    let held = items.iter().any(|i| matches!(i, Item::Action { shown: true, .. }));
+    let pill = row()
+        .key("corner")
+        .padding(space::s0_5())
+        .gap(space::s0_5())
+        .items_center()
+        .radius(radius::md())
+        .fill(c.background)
+        .border(1.0, c.border)
+        .children(items.iter().enumerate().map(|(i, item)| action(c, i, item, turn, on_action)))
+        .pin(None, Some(-space::s5()), Some(space::s2()), None);
+    if held { pill } else { pill.group_opacity(0.0, 1.0) }
 }
 
 /// Replies in the Studio's body face and colours.
