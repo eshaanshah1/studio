@@ -10,13 +10,12 @@ use crate::{radius, space, text as ty};
 /// How wide a hover card is.
 pub const WIDTH: f32 = 280.0;
 
-/// `head` and its `figure`, then each of `lines`, the last faint.
+/// `head` and its `figure`, then each of `lines`.
 pub fn hover_card(c: &Colors, key: impl Into<String>, head: &str, figure: Option<&str>, lines: &[&str]) -> El {
     let mut top = row().w_full().gap(space::s3()).child(text(head.to_owned()).font(ty::body()).color(c.text).grow(1.0).min_w(0.0).wrap());
     if let Some(f) = figure {
         top = top.child(el().child(text(f.to_owned()).font(ty::small()).color(c.text).single_line()));
     }
-    let n = lines.len();
     col()
         .key(key.into())
         .role("tooltip")
@@ -28,5 +27,5 @@ pub fn hover_card(c: &Colors, key: impl Into<String>, head: &str, figure: Option
         .border(1.0, c.border)
         .shadow(8.0, 24.0, c.shadow)
         .child(top)
-        .children(lines.iter().enumerate().map(|(i, l)| text((*l).to_owned()).font(ty::small()).color(if i + 1 == n { c.text_faint } else { c.text_muted }).w_full().wrap()))
+        .children(lines.iter().map(|l| text((*l).to_owned()).font(ty::small()).color(c.text_muted).w_full().wrap()))
 }

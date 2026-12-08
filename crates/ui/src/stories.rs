@@ -647,13 +647,13 @@ pub const HOVER_CARD: Story = Story {
     title: "Hover card",
     group: "Components",
     summary: "A few lines about something small, while the pointer is on it.",
-    usage: "For a glyph in the strip that means more than its tooltip can say: the cold cache. A heading and its figure, then the why, the last line faint. Anchored with `popover::anchored`.",
+    usage: "For a glyph in the strip that means more than its tooltip can say: the cold cache. A heading and its figure, then the why. Anchored with `popover::anchored`.",
     controls: &[],
     render: |_, dark| {
         let c = Colors::new(dark);
-        crate::components::hover_card(&c, "story/hover", "Next message rewrites the cache", Some("84k"), &["Idle 12m, past the 5m it was cached for.", "A rewrite bills the prompt at the cache write price, not the read price."])
+        crate::components::hover_card(&c, "story/hover", "Next message rewrites the cache", Some("84k"), &["Idle 12m, past the 5m it was cached for.", "The session will resume."])
     },
-    code: |_| "hover_card(&c, \"cache/why\", \"Next message rewrites the cache\", Some(\"84k\"), &[reason, \"A rewrite bills…\"])".to_owned(),
+    code: |_| "hover_card(&c, \"cache/why\", \"Next message rewrites the cache\", Some(\"84k\"), &reasons)".to_owned(),
 };
 
 pub const READING: Story = Story {
