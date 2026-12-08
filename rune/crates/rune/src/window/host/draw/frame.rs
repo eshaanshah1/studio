@@ -267,6 +267,8 @@ impl FrameHost for WindowFrame<'_> {
         let (Some(l), Some((_, renderer))) = (self.host.win.as_ref(), self.host.gpu.as_ref()) else { return false };
         #[cfg(target_os = "windows")]
         if l.native.video_layers.needs_frame() { return false; }
+        #[cfg(target_os = "macos")]
+        if l.native.materials.webs.needs_frame() { return false; }
         let now = self.state.now.unwrap_or_else(crate::time::now);
         #[cfg(target_os = "macos")]
         let next_tick = if self.state.deferred { l.native.pacing.as_ref().map(|p| p.tick_after(now)) } else { l.next_tick(now) };
@@ -437,11 +439,14 @@ impl FrameHost for WindowFrame<'_> {
         if !self.state.materials_checked {
             self.state.materials_checked = true;
             let (draws, scale) = crate::system_material::present_draws(self.host.app.rt());
-            let transparent = self.host.app.rt().transparent;
+            let rt = self.host.app.rt();
             if let Some(l) = self.host.win.as_mut()
-                && l.surface.as_ref().is_some_and(|surface| l.native.materials.update_draws(transparent, draws, scale, &l.window, surface))
+                && let Some(surface) = l.surface.as_ref()
             {
-                return PostStepCheck::Reacquire(ReacquireReason::NativeMaterials);
+                let materials = l.native.materials.update_draws(rt.transparent, draws, scale, &l.window, surface);
+                // Web pages (`El::web`): where this frame draws them.
+                let webs = l.native.materials.update_webs(&rt.instances, scale, &l.window, surface, rt.live_wake());
+                if materials || webs { return PostStepCheck::Reacquire(ReacquireReason::NativeMaterials); }
             }
         }
         #[cfg(all(target_os = "windows", feature = "windows-system-material"))]

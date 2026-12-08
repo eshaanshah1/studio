@@ -89,11 +89,13 @@ pub(crate) struct Materials {
     /// Consecutive frames where every shown native material kept the exact same geometry, corner
     /// radius/curve, alpha, and owner.
     static_frames: u8,
+    /// The window's web pages (`El::web`), presented in the same transaction.
+    pub(crate) webs: crate::web_view::macos::WebHost,
 }
 
 impl Materials {
     pub(crate) fn new() -> Self {
-        Materials { mode: Mode::from_env(), active: false, view: None, host: None, metal: None, flag: Rc::default(), live_end: None, slots: Vec::new(), static_frames: 0 }
+        Materials { mode: Mode::from_env(), active: false, view: None, host: None, metal: None, flag: Rc::default(), live_end: None, slots: Vec::new(), static_frames: 0, webs: Default::default() }
     }
 
     fn matches(&self, draws: &[MaterialDraw], scale: f32) -> bool {
@@ -120,7 +122,7 @@ impl Materials {
     /// Whether `present` would only present: no material views to move with the drawable, and
     /// the layer presents without transactions, so the present can happen on another thread.
     pub(crate) fn presents_plainly(&self) -> bool {
-        !self.active && self.slots.iter().all(|s| s.shown.is_none()) && !self.flag.get().written()
+        !self.active && self.slots.iter().all(|s| s.shown.is_none()) && !self.flag.get().written() && !self.webs.active()
     }
 
     fn update_flag(&self, f: impl FnOnce(&mut PresentFlag) -> Option<bool>) -> Option<bool> {
@@ -238,19 +240,36 @@ impl Materials {
         }
     }
 
-    /// Presents the frame with the material views matching `draws`: in one transaction with
-    /// the drawable when synced, or just before it otherwise. Skips opening a `CATransaction`
-    /// and mutating AppKit views when every shown material already matches `draws`.
-    pub(crate) fn present(&mut self, draws: &[MaterialDraw], scale: f32, present: impl FnOnce()) {
-        if !self.active && self.slots.iter().all(|s| s.shown.is_none()) { return present(); }
-        let draws = if self.active { draws } else { &[] };
-        if self.matches(draws, scale) {
-            return present();
+    /// After a build: the window's web pages (`WebHost::update`), whose views move with the
+    /// drawable like materials', settling `presentsWithTransaction` off the same way once they
+    /// stop. True when it switched transactions on, so the caller acquires another drawable.
+    pub(crate) fn update_webs(&mut self, instances: &[crate::render::Instance], scale: f32, window: &winit::window::Window, surface: &wgpu::Surface<'_>, wake: &std::sync::Arc<crate::live::Wake>) -> bool {
+        let changed = self.webs.update(instances, scale, window, surface, wake);
+        let settle = if self.webs.active() || changed { material_sync_flag(changed, self.webs.static_frames()) } else { Some(false) };
+        match settle.and_then(|on| self.update_flag(|f| f.web(on))) {
+            Some(on) => {
+                crate::platform::macos::present_with_transaction(surface, on);
+                on
+            }
+            None => false,
         }
+    }
+
+    /// Presents the frame with the material views matching `draws` and the web pages where the
+    /// frame drew them: in one transaction with the drawable when synced, or just before it
+    /// otherwise. Skips opening a `CATransaction` and mutating AppKit views when every shown
+    /// material already matches `draws` and no page moved.
+    pub(crate) fn present(&mut self, draws: &[MaterialDraw], scale: f32, present: impl FnOnce()) {
+        let webs = self.webs.unsynced();
+        if !webs { self.webs.sync(); }
+        let draws = if self.active { draws } else { &[] };
+        let still = (!self.active && self.slots.iter().all(|s| s.shown.is_none())) || self.matches(draws, scale);
+        if still && !webs { return present(); }
         let transaction = AnyClass::get(c"CATransaction");
-        let synced = self.mode != Mode::Unsynced && transaction.is_some();
+        let synced = (webs || self.mode != Mode::Unsynced) && transaction.is_some();
         let mut open = Transaction::begin(transaction);
-        self.sync(draws, scale);
+        if !still { self.sync(draws, scale); }
+        if webs { self.webs.sync(); }
         if !synced { open.commit(); }
         present();
         // With the drawable inside it when synced.

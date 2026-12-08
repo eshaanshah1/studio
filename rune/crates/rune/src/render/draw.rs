@@ -129,6 +129,12 @@ impl Renderer {
             }
             if x1 <= x0 || y1 <= y0 { continue; }
             let scissor = [x0, y0, x1 - x0, y1 - y0];
+            // A web page's slot: the renderer cuts its hole itself, in the window's own pass only.
+            if effect_mark(instance) == crate::web_view::WEB_MARK {
+                if target.is_none() { self.web.cut(pass, &self.instances, *at, instance, format, scissor, size); }
+                pass.set_scissor(outer, size);
+                continue;
+            }
             let backdrop = if instance.params[0] != 0.0 {
                 pass.split_for_backdrop(self, *at, instance, format, origin, size, target.is_some(), scissor, hook)
             } else {
@@ -296,5 +302,98 @@ impl Renderer {
         let pass = pass.forget_lifetime();
         let mut active = ActivePass::owned_timed(pass, encoder, view, timestamps);
         self.draw_layer_range(&mut active, self.format, 0..self.count, None, &mut |_, _| {});
+    }
+}
+
+/// The holes web pages show through (`El::web`): at each live page's slot, in paint order, what
+/// Rune drew so far is erased inside the slot's rounded rect and clip, so the view under the
+/// window's layer shows there and what Rune draws after the slot lands on top of it. Built on the
+/// first frame with a live page; frames without one never touch it.
+#[derive(Default)]
+pub(super) struct WebHoles {
+    /// The pages whose holes are cut, sorted.
+    live: Vec<u32>,
+    pipeline: Option<(wgpu::TextureFormat, wgpu::RenderPipeline)>,
+}
+
+const HOLE_WGSL: &str = r#"
+struct Out {
+    @builtin(position) at: vec4<f32>,
+    @location(0) @interpolate(flat) rect: vec4<f32>,
+    @location(1) @interpolate(flat) radii: vec4<f32>,
+    @location(2) @interpolate(flat) clip: vec4<f32>,
+    @location(3) @interpolate(flat) fade: vec4<u32>,
+    @location(4) @interpolate(flat) opacity: f32,
+}
+
+// The viewport is the slot's scissor, so the quad covers just that.
+@vertex
+fn vs(@builtin(vertex_index) v: u32, @location(0) rect: vec4<f32>, @location(1) radii: vec4<f32>, @location(2) fill: vec4<f32>,
+      @location(6) clip: vec4<f32>, @location(7) fade: vec4<u32>) -> Out {
+    let corner = vec2<f32>(f32(v & 1u), f32(v >> 1u)) * 2.0 - 1.0;
+    return Out(vec4<f32>(corner.x, -corner.y, 0.0, 1.0), rect, radii, clip, fade, fill.w);
+}
+
+// `at.xy` is the pixel in the window's own pass, whose origin is the window's.
+@fragment
+fn fs(in: Out) -> @location(0) vec4<f32> {
+    let half = in.rect.zw * 0.5;
+    let inside = clamp(0.5 - sd_rounded(in.at.xy - in.rect.xy - half, half, in.radii), 0.0, 1.0);
+    return vec4<f32>(0.0, 0.0, 0.0, inside * clip_alpha(in.at.xy, in.clip, in.fade) * in.opacity);
+}
+"#;
+
+impl WebHoles {
+    fn pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("web hole"),
+            source: wgpu::ShaderSource::Wgsl(format!("{}\n{HOLE_WGSL}", super::CLIP_WGSL).into()),
+        });
+        // What is under the hole keeps `1 - coverage` of itself, colour and alpha alike.
+        let erase = wgpu::BlendComponent { src_factor: wgpu::BlendFactor::Zero, dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha, operation: wgpu::BlendOperation::Add };
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("web hole"),
+            layout: None,
+            vertex: wgpu::VertexState { module: &module, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[Some(super::metallib::uber_vertex_layout())] },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState { format, blend: Some(wgpu::BlendState { color: erase, alpha: erase }), write_mask: wgpu::ColorWrites::ALL })],
+            }),
+            primitive: super::metallib::uber_primitive(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn cut(&self, pass: &mut ActivePass<'_, '_>, instances: &rune_staging::GrowBuffer, at: u32, instance: &Instance, format: wgpu::TextureFormat, scissor: [u32; 4], size: [u32; 2]) {
+        let id = instance.uv[0] as u32;
+        let Some((built, pipeline)) = &self.pipeline else { return };
+        if *built != format || self.live.binary_search(&id).is_err() { return; }
+        pass.set_pipeline(pipeline);
+        pass.set_vertex_buffer(0, instances.slice(..));
+        pass.set_scissor(Some(scissor), size);
+        pass.set_viewport(scissor[0] as f32, scissor[1] as f32, scissor[2] as f32, scissor[3] as f32, 0.0, 1.0);
+        pass.draw(0..4, at..at + 1);
+        pass.set_viewport(0.0, 0.0, size[0] as f32, size[1] as f32, 0.0, 1.0);
+    }
+}
+
+impl Renderer {
+    /// Cuts the holes of the pages `live` names (`El::web`) in the frames drawn next into
+    /// `format`; other web slots draw nothing. Builds the pipeline on the first live page.
+    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+    pub(crate) fn set_web_holes(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat, live: &[u32]) {
+        let web = &mut self.web;
+        web.live.clear();
+        web.live.extend_from_slice(live);
+        web.live.sort_unstable();
+        if !live.is_empty() && web.pipeline.as_ref().is_none_or(|(f, _)| *f != format) {
+            web.pipeline = Some((format, WebHoles::pipeline(device, format)));
+        }
     }
 }

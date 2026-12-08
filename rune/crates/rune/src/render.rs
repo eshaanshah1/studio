@@ -396,6 +396,8 @@ pub struct Renderer {
     fade_stops: [f32; 2],
     /// Effect slots of the uploaded instances, by index.
     effects: Vec<(u32, Instance)>,
+    /// The holes live web pages show through (`El::web`).
+    web: draw::WebHoles,
     /// Pooled viewport-sized backdrop copies, allocated only when a slot sets `effect_backdrop`
     /// or an element sets `backdrop_blur`.
     backdrops: Vec<Backdrop>,

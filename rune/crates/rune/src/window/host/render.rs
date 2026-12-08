@@ -257,8 +257,9 @@ pub(super) fn prepare_window_render(
     if corners > 0. {
         crate::window::surface::corners::prepare(&mut l.corners, &gpu.device, &gpu.queue, size, target_format, corners);
     }
-    // An image's pixels changed where its instances didn't: the whole frame draws (`damage`).
+    // An image's pixels changed where its instances didn't, or a web page's hole came or went: the whole frame draws (`damage`).
     let images_changed = host.app.rt().images.pages.iter().any(|p| p.dirty.is_some());
+    #[cfg(target_os = "macos")] let images_changed = l.native.materials.webs.take_redraw() || images_changed;
     {
         let rt = host.app.rt_mut();
         #[cfg(target_os = "windows")]
@@ -354,6 +355,7 @@ pub(super) fn render_window_frame(
     let _encode = StageGuard::enter(FrameStage::Encode);
     if host.poll_gpu_loss() { return false; }
     let (Some(l), Some((gpu, renderer))) = (host.win.as_mut(), host.gpu.as_mut()) else { return false };
+    #[cfg(target_os = "macos")] renderer.set_web_holes(&gpu.device, prepared.target_format, l.native.materials.webs.holes());
     let target = l.alpha.as_ref().map_or(&prepared.view, |a| &a.view);
     let comp_animating = if host.app.has_compositor() {
         host.app.render_compositor(CompositorFrame {

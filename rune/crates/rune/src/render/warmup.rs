@@ -161,6 +161,7 @@ impl Renderer {
             backdrops,
             backdrop_used,
             backdrop_blur,
+            web: Default::default(),
             breakers,
             uber_check,
             uber_check_seq,

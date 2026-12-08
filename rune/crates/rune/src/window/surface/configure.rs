@@ -112,6 +112,9 @@ pub(crate) fn configure_checked(surface: &wgpu::Surface, gpu: &Gpu, config: &wgp
     }
     finish_configure(errors, config)?;
     configured(surface);
+    // Configuring sets the layer's opacity from the alpha mode; a page showing through keeps it off.
+    #[cfg(target_os = "macos")]
+    let _ = crate::gpu::with_layer(surface, crate::web_view::macos::translucency::reapply);
     Ok(())
 }
 

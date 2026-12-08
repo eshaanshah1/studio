@@ -307,7 +307,7 @@ impl Renderer {
         let mut out = Vec::new();
         let edge = |v: f32, o: f32, max: u32| (v - o).clamp(0.0, max as f32) as u32;
         for (at, instance) in &self.effects {
-            if instance.kind() == Some(Kind::BackdropBlur) {
+            if instance.kind() == Some(Kind::BackdropBlur) || super::effect_mark(instance) == crate::web_view::WEB_MARK {
                 continue;
             }
             let Some((target, inline_clip)) = self.effect_target(*at) else { continue };
