@@ -8,7 +8,7 @@ use rune::{Direction, El, Icon, Key, KeyEvent, TextStyle, Tx, col, el, icon, row
 use super::super::overlay::Placement;
 use super::super::popover::anchored;
 use super::{
-    AnyState, Closers, Menu, MenuEntry, MenuStyle, RowHover, SUBMENU_HOVER_DELAY, Select, SubToggle,
+    AnyState, Closers, KeyFn, Menu, MenuEntry, MenuStyle, Pick, RowHover, SUBMENU_HOVER_DELAY, Select, SubToggle,
     close_submenus, plain, submenu_arrows,
 };
 use crate::{Kit, State};
@@ -35,6 +35,8 @@ pub struct MenuItem {
     pub(super) sub_toggle: Option<SubToggle>,
     state: State,
     selects: Vec<Select>,
+    /// What picking it runs, for a [`Menu::numbered`] menu's digit.
+    pub(super) picks: Vec<Pick>,
 }
 
 impl MenuItem {
@@ -57,6 +59,7 @@ impl MenuItem {
             sub_toggle: None,
             state: State::Rest,
             selects: Vec::new(),
+            picks: Vec::new(),
         }
     }
     /// Explicit element key for this item row instead of the default positional
@@ -222,6 +225,16 @@ impl MenuItem {
         self.on_select_tx(move |s: &mut S, _: &mut Tx| f(s))
     }
     pub fn on_select_tx<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
+        let f = Rc::new(f);
+        let run = f.clone();
+        self.picks.push(Pick {
+            run: Rc::new(move |s: &mut AnyState, tx: &mut Tx| {
+                if let Some(s) = s.downcast_mut::<S>() {
+                    run(s, tx);
+                }
+            }),
+            bind: Rc::new(|e: El, h: KeyFn| e.on_key(move |s: &mut S, ev: &KeyEvent, tx: &mut Tx| h(s as &mut AnyState, ev, tx))),
+        });
         self.selects.push(Box::new(move |e: El, closers: Closers| {
             e.on_press_tx(move |s: &mut S, tx: &mut Tx| {
                 close_submenus(&closers, s);
@@ -229,6 +242,16 @@ impl MenuItem {
             })
         }));
         self
+    }
+
+    /// Whether a digit can pick it: enabled, with something to run, and no submenu of its own.
+    pub(super) fn numberable(&self) -> bool {
+        self.is_enabled() && self.sub.is_none() && !self.picks.is_empty()
+    }
+
+    /// Whether picking it closes the menu's open submenus: all but a checkbox or radio do.
+    pub(super) fn closes_submenus(&self) -> bool {
+        self.checked.is_none()
     }
 
     pub(super) fn is_enabled(&self) -> bool {
