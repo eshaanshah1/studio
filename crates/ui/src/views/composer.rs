@@ -21,13 +21,16 @@ pub struct Composer {
     key: String,
     placeholder: String,
     tools: Vec<El>,
+    attachments: Vec<El>,
     note: Option<String>,
     busy: bool,
+    ready: bool,
+    field: Option<Box<dyn FnOnce(El) -> El>>,
 }
 
 impl Composer {
     pub fn new(key: impl Into<String>) -> Composer {
-        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), note: None, busy: false }
+        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), attachments: Vec::new(), note: None, busy: false, ready: false, field: None }
     }
 
     /// Shown while the field is empty, and its name for assistive tech.
@@ -42,9 +45,30 @@ impl Composer {
         self
     }
 
+    /// Something going with the next message (a picture, a file), in a row above the text: the
+    /// composer grows to hold it.
+    pub fn attachment(mut self, e: El) -> Self {
+        self.attachments.push(e);
+        self
+    }
+
     /// Words at the strip's far end, faint: a hint, a count, a status.
     pub fn note(mut self, s: impl Into<String>) -> Self {
         self.note = Some(s.into());
+        self
+    }
+
+    /// Adds to the field before it's laid out: what a paste or a drop of something other than
+    /// text does (`on_input_paste`, `on_drop_files`), say.
+    pub fn field(mut self, f: impl FnOnce(El) -> El + 'static) -> Self {
+        self.field = Some(Box::new(f));
+        self
+    }
+
+    /// Something besides the text is ready to send (a picture, a file), so Send works with the
+    /// field empty.
+    pub fn ready(mut self, on: bool) -> Self {
+        self.ready = on;
         self
     }
 
@@ -57,7 +81,7 @@ impl Composer {
     /// `edit` is the field's text and `access` where its edits go. Return (or Send) calls
     /// `send` when there's something to send; Shift+Return breaks the line. Stop calls `stop`.
     pub fn build<S: 'static>(
-        self,
+        mut self,
         c: &Colors,
         edit: &TextEdit,
         access: impl for<'a> Fn(&'a mut S) -> &'a mut TextEdit + 'static,
@@ -69,10 +93,11 @@ impl Composer {
         let access = Rc::new(access);
         let send = Rc::new(send);
         // Return and Send both send, and only when there's something to.
+        let ready = self.ready;
         let go = {
             let (access, send) = (access.clone(), send.clone());
             move |s: &mut S, tx: &mut Tx| {
-                if !access(s).text.trim().is_empty() {
+                if ready || !access(s).text.trim().is_empty() {
                     send(s, tx)
                 }
             }
@@ -89,8 +114,12 @@ impl Composer {
             .caret(c.caret, c.accent.alpha(0.4))
             .on_edit(edit_access(move |s: &mut S| edits(s)))
             .on_submit(move |s: &mut S, tx: &mut Tx| on_return(s, tx));
+        let field = match self.field.take() {
+            Some(f) => f(field),
+            None => field,
+        };
 
-        let empty = edit.text.trim().is_empty();
+        let empty = !self.ready && edit.text.trim().is_empty();
         let button = row()
             .key("send")
             .size(BUTTON, BUTTON)
@@ -119,7 +148,7 @@ impl Composer {
         // Nothing for the strip to hold, and the field is the whole composer.
         let bare = self.tools.is_empty() && self.note.is_none();
         // The field: on the surface, its text growing to MAX_LINES, Send on its last line.
-        let top = row()
+        let field_row = row()
             .key("field")
             .w_full()
             .items_end()
@@ -127,10 +156,14 @@ impl Composer {
             .pl(space::s3())
             .pr(space::s1_5())
             .py(space::s1_5())
-            .fill(c.surface)
-            .corners(if bare { [r - 1.0; 4] } else { [r - 1.0, r - 1.0, 0.0, 0.0] })
             .child(col().key("grow").grow(1.0).min_w(0.0).py(space::s1()).child(auto_grow(field, 1, MAX_LINES)))
             .child(button);
+        // What goes with the message sits above its words, and the surface grows to hold it.
+        let mut top = col().key("top").w_full().fill(c.surface).corners(if bare { [r - 1.0; 4] } else { [r - 1.0, r - 1.0, 0.0, 0.0] });
+        if !self.attachments.is_empty() {
+            top = top.child(row().key("attachments").w_full().flex_wrap().gap(space::s2()).px(space::s3()).pt(space::s3()).children(self.attachments));
+        }
+        let top = top.child(field_row);
 
         // The strip: the page's colour below a hairline, the tools then the note.
         let mut strip = row()

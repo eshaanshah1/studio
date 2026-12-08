@@ -6,7 +6,7 @@
 
 use std::rc::Rc;
 
-use rune::{Cursor, El, Icon, Tx, col, row, text};
+use rune::{Cursor, El, Icon, Pixels, SurfaceFit, Tx, col, el, row, text};
 use rune_kit::{Markdown, MarkdownStyle};
 
 use crate::color::Colors;
@@ -42,9 +42,10 @@ pub enum Emphasis {
 pub enum Item {
     /// Words, always shown, with an icon before them if it helps.
     Text { text: String, icon: Option<&'static Icon>, emphasis: Emphasis },
-    /// Something to do, shown while the pointer is on the message: `id` comes back to the
-    /// app's handler, `label` names it for assistive tech and its hover help.
-    Action { id: &'static str, icon: &'static Icon, label: String },
+    /// Something to do, shown while the pointer is on the message (or always, when `shown`):
+    /// `id` comes back to the app's handler, `label` names it for assistive tech and its hover
+    /// help.
+    Action { id: &'static str, icon: &'static Icon, label: String, shown: bool },
 }
 
 impl Item {
@@ -53,7 +54,7 @@ impl Item {
     }
 
     pub fn action(id: &'static str, icon: &'static Icon, label: impl Into<String>) -> Item {
-        Item::Action { id, icon, label: label.into() }
+        Item::Action { id, icon, label: label.into(), shown: false }
     }
 
     /// An icon before the words (an action has its own).
@@ -67,6 +68,15 @@ impl Item {
     pub fn emphasis(mut self, e: Emphasis) -> Item {
         if let Item::Text { emphasis, .. } = &mut self {
             *emphasis = e;
+        }
+        self
+    }
+
+    /// An action shown whether or not the pointer is on the message: one the message is
+    /// waiting on.
+    pub fn shown(mut self) -> Item {
+        if let Item::Action { shown, .. } = &mut self {
+            *shown = true;
         }
         self
     }
@@ -88,11 +98,13 @@ pub struct Turn {
     pub below: Vec<Item>,
     /// Drawn faded, its rows kept clear.
     pub dimmed: bool,
+    /// Pictures sent with it, drawn over the bubble.
+    pub pictures: Vec<Pixels>,
 }
 
 impl Turn {
     fn of(kind: Kind) -> Turn {
-        Turn { kind, above: Vec::new(), below: Vec::new(), dimmed: false }
+        Turn { kind, above: Vec::new(), below: Vec::new(), dimmed: false, pictures: Vec::new() }
     }
 
     pub fn user(s: impl Into<String>) -> Turn {
@@ -119,6 +131,12 @@ impl Turn {
         self
     }
 
+    /// Pictures sent with the message, drawn over its bubble.
+    pub fn pictures(mut self, p: Vec<Pixels>) -> Turn {
+        self.pictures = p;
+        self
+    }
+
     /// Fade the message (not its rows).
     pub fn dimmed(mut self, on: bool) -> Turn {
         self.dimmed = on;
@@ -141,7 +159,7 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
     while i < turns.len() {
         let key = format!("t{i}");
         let (body, end) = match &turns[i].kind {
-            Kind::User(s) => (user(c, s), i),
+            Kind::User(s) => (user_with(c, s, &turns[i].pictures), i),
             Kind::Reply(md) => (reply(c, md), i),
             Kind::Tool { .. } => {
                 let mut tools = Vec::new();
@@ -163,6 +181,25 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
         }
         out = out.child(turn);
         i = end + 1;
+    }
+    out
+}
+
+/// How big a sent picture is drawn: a square, cropped to fill it.
+const PICTURE: f32 = 112.0;
+
+/// What the person wrote, with the pictures they sent over it at the right, side by side; with
+/// no words, the pictures alone.
+pub fn user_with(c: &Colors, s: &str, pictures: &[Pixels]) -> El {
+    if pictures.is_empty() {
+        return user(c, s);
+    }
+    let shots = row().key("pictures").gap(space::s1()).justify_end().children(pictures.iter().enumerate().map(|(i, p)| {
+        el().key(format!("p{i}")).size(PICTURE, PICTURE).radius(radius::lg()).clip_rounded(radius::lg()).border(1.0, c.border).pixels_fit(p, SurfaceFit::Fill)
+    }));
+    let mut out = col().w_full().items_end().gap(space::s1()).child(row().w_full().justify_end().child(shots));
+    if !s.trim().is_empty() {
+        out = out.child(user(c, s));
     }
     out
 }
@@ -236,24 +273,22 @@ fn items<S: 'static>(c: &Colors, key: &str, items: &[Item], mine: bool, turn: us
                 }
                 words = words.child(w.child(text(s.clone()).font(font).color(color)));
             }
-            Item::Action { id, icon, label } => {
+            Item::Action { id, icon, label, shown } => {
                 let (id, cb) = (*id, on_action.clone());
-                actions = actions.child(
-                    row()
-                        .key(format!("i{i}"))
-                        .size(22.0, 22.0)
-                        .center()
-                        .radius(radius::sm())
-                        .hover(c.hover)
-                        .cursor(Cursor::Pointer)
-                        .role("button")
-                        .label(label.clone())
-                        .help(label.clone())
-                        .focusable(true)
-                        .group_opacity(0.0, 1.0)
-                        .on_press_tx(move |s: &mut S, tx: &mut Tx| cb(s, turn, id, tx))
-                        .child(icons::balanced(icon, 14.0, c.text_muted)),
-                );
+                let b = row()
+                    .key(format!("i{i}"))
+                    .size(22.0, 22.0)
+                    .center()
+                    .radius(radius::sm())
+                    .hover(c.hover)
+                    .cursor(Cursor::Pointer)
+                    .role("button")
+                    .label(label.clone())
+                    .help(label.clone())
+                    .focusable(true)
+                    .on_press_tx(move |s: &mut S, tx: &mut Tx| cb(s, turn, id, tx))
+                    .child(icons::balanced(icon, 14.0, c.text_muted));
+                actions = actions.child(if *shown { b } else { b.group_opacity(0.0, 1.0) });
             }
         }
     }
