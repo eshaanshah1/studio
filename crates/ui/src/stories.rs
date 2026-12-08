@@ -589,7 +589,7 @@ pub const PICK: Story = Story {
 };
 
 pub fn all() -> Vec<Story> {
-    vec![BUTTON, INPUT, SELECT, MENU, CHIP, ROW_TOOL, FLOAT, PICK, METER, DATE_TIME, CHOICE_ROW, CHOICE_TILE, SEGMENTED, SWITCH, CARD, TIMELINE, SHELF, OFFER, HOVER_CARD, COMPOSER, PERMISSION, QUESTION, SECRETS, READING, ASIDE, SHELL]
+    vec![BUTTON, INPUT, SELECT, MENU, CHIP, ROW_TOOL, FLOAT, PICK, METER, DATE_TIME, CHOICE_ROW, CHOICE_TILE, SEGMENTED, SWITCH, CARD, TIMELINE, SHELF, OFFER, HOVER_CARD, COMPOSER, PERMISSION, QUESTION, SECRETS, READING, ASIDE, SHELL, STEPPER, TEXT_AREA, QR, LIST_ROW, FACE, NOTICE, SETTINGS, LOG, REPORT, BAND, LIGHTBOX]
 }
 
 pub const SHELF: Story = Story {
@@ -744,3 +744,188 @@ mod tests {
         }
     }
 }
+
+// ---- Settings, pairing, pull requests, reporting, mods and the lightbox ----
+
+pub const STEPPER: Story = Story {
+    id: "stepper",
+    title: "Stepper",
+    group: "Components",
+    summary: "A number stepped in place, the app's words for it between − and +.",
+    usage: "For a small count with sensible ends (days to keep, emulators at once). An end that cannot go further is faint. Free numbers want an input.",
+    controls: &[Control::toggle("end", "At its end")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        row().child(crate::components::stepper(&c, "story/stepper", "Old after", if a.toggle("end") { "90 days" } else { "30 days" }, false, a.toggle("end"), |_: &mut (), _| {}))
+    },
+    code: |a| format!("stepper(&c, \"old-after\", \"Old after\", \"30 days\", false, {}, |s: &mut App, by| s.step(by))", a.toggle("end")),
+};
+
+pub const TEXT_AREA: Story = Story {
+    id: "text-area",
+    title: "Text area",
+    group: "Components",
+    summary: "The flat input grown to several lines, in the body or the code face.",
+    usage: "For words that run to lines: a description, a prompt, a script, CSS. One line wants an input.",
+    controls: &[Control::toggle("mono", "Code face")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        let edit = rune::TextEdit::new(if a.toggle("mono") { ":root {\n  --accent: #d08a3a;\n}" } else { "Summarise what I did yesterday across every repo." });
+        col().w(420.0).child(crate::components::text_area(&c, "story/area", &edit, "Prompt", 4, a.toggle("mono"), |f| f))
+    },
+    code: |a| format!("text_area(&c, \"prompt\", &s.prompt, \"Prompt\", 4, {}, |f| f.on_edit(|s: &mut App| &mut s.prompt))", a.toggle("mono")),
+};
+
+pub const QR: Story = Story {
+    id: "qr",
+    title: "Code to scan",
+    group: "Components",
+    summary: "A QR code's modules, dark on the light surface whatever the appearance.",
+    usage: "For pairing a phone or another Mac. The daemon draws the code; hand its modules over.",
+    controls: &[],
+    render: |_, _| {
+        let n = 21;
+        let m: Vec<Vec<bool>> = (0..n).map(|y| (0..n).map(|x| { let f = |a: usize| a < 7 || a >= n - 7; if f(x) && f(y) && !(x >= n - 7 && y >= n - 7) { let (dx, dy) = (x % (n - 7), y % (n - 7)); dx == 0 || dy == 0 || dx == 6 || dy == 6 || ((2..=4).contains(&dx) && (2..=4).contains(&dy)) } else { (x * 7 + y * 13 + x * y) % 5 < 2 } }).collect()).collect();
+        crate::components::qr(&m, 168.0)
+    },
+    code: |_| "qr(&modules_from_blocks(&code.qr), 168.0)".to_owned(),
+};
+
+pub const LIST_ROW: Story = Story {
+    id: "list-row",
+    title: "List row",
+    group: "Components",
+    summary: "One thing in a page's list: a glyph, its name, one quiet fact, what sits at the end.",
+    usage: "For pull requests, automations, anything listed by group on a page. The fact only where it is the question; the dot while it is unseen. Quiet once it is done with.",
+    controls: &[Control::toggle("unseen", "Unseen"), Control::toggle("quiet", "Done with")],
+    render: |a, dark| {
+        use crate::components::{ListRow, list_heading};
+        let c = Colors::new(dark);
+        col().w(520.0).child(list_heading(&c, "Needs you", Some(1), true)).child(
+            ListRow::new("story/row", "Release notes for 3.2").lead(crate::icons::balanced(&crate::icons::PULL_REQUEST, 14.0, c.text_faint)).fact("changes requested").end_words("tidewater#88").unseen(a.toggle("unseen")).quiet(a.toggle("quiet")).build(&c),
+        )
+    },
+    code: |a| format!("ListRow::new(\"pr/88\", \"Release notes for 3.2\")\n    .lead(glyph)\n    .fact(\"changes requested\")\n    .end_words(\"tidewater#88\")\n    .unseen({})\n    .quiet({})\n    .build(&c)", a.toggle("unseen"), a.toggle("quiet")),
+};
+
+pub const FACE: Story = Story {
+    id: "face",
+    title: "Face",
+    group: "Components",
+    summary: "A person's picture, or their initial on a colour of their own until it comes.",
+    usage: "Beside what someone said or did: reviewers, comments, commits. A bot's corners are squarer.",
+    controls: &[Control::toggle("bot", "Bot")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        row().gap(space::s2()).children(["jo-lin", "mara-o", "devraj"].iter().map(|n| crate::components::face(&c, n, 24.0, None, a.toggle("bot"))))
+    },
+    code: |a| format!("face(&c, &login, 24.0, picture.as_ref(), {})", a.toggle("bot")),
+};
+
+pub const NOTICE: Story = Story {
+    id: "notice",
+    title: "Notice",
+    group: "Components",
+    summary: "What holds every session up, at the foot of the rail.",
+    usage: "For one thing that stops all the work until the person acts (signed out) or that is under way for everyone (a restart). Nothing shows while all is well. Pressed, it opens what to do.",
+    controls: &[Control::choice("says", "Says", &["Signed out", "Restarting"])],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        let n = if a.choice("says") == "Restarting" { crate::components::notice(&c, "story/notice", &crate::icons::RENEW, "Restarting Foundry", "Building the daemon", false, false) } else { crate::components::notice(&c, "story/notice", &crate::icons::LOGIN, "Signed out of Claude Code", "Every session waits", true, false) };
+        col().w(272.0).child(n)
+    },
+    code: |_| "notice(&c, \"rail/notice\", &icons::LOGIN, \"Signed out of Claude Code\", \"Every session waits\", true, open)".to_owned(),
+};
+
+pub const SETTINGS: Story = Story {
+    id: "settings",
+    title: "Settings",
+    group: "Views",
+    summary: "Groups of settings: a quiet heading over a card, a row each, the control at the end.",
+    usage: "For a section of Settings. Paths and names in a fact take the code face. A setting that counts only while the one above is on sits under it, faint while that is off. A row that opens a page ends in a chevron.",
+    controls: &[Control::toggle("off", "Parent off")],
+    render: |a, dark| {
+        use crate::views::settings::{Fact, group, leads, setting, under};
+        let c = Colors::new(dark);
+        let on = !a.toggle("off");
+        col().w(560.0).gap(space::s6()).child(group(&c, "story/sleep", Some("Sleep"), vec![
+            setting(&c, "awake", "Keep the Mac awake", "Keeps the Mac awake while work runs, screen locked.", None, Some(crate::components::switch(&c, "awake/on", on, "Keep the Mac awake"))),
+            under(setting(&c, "after", "And after", "How long it stays awake after the work is done.", None, Some(crate::components::select(&c, "after/pick", "And after", &["30 min"], 0, false, crate::components::Trigger::Edges, |_: &mut ()| {}, |_: &mut (), _| {}))), on),
+        ])).child(group(&c, "story/claude", Some("Claude Code"), vec![
+            setting(&c, "which", "Which Claude Code", "Empty uses the first claude on PATH.", Some(("/opt/tools/bin/claude · 2.1.283", Fact::Code)), None),
+            leads(&c, "profiles", "Git profiles", "Who each repo commits as."),
+        ]))
+    },
+    code: |_| "group(&c, \"sleep\", Some(\"Sleep\"), vec![\n    setting(&c, \"awake\", \"Keep the Mac awake\", note, None, Some(switch)),\n    under(setting(&c, \"after\", \"And after\", note, None, Some(select)), awake),\n])".to_owned(),
+};
+
+pub const LOG: Story = Story {
+    id: "log",
+    title: "Log",
+    group: "Views",
+    summary: "A log read in place, held at its end while it grows.",
+    usage: "For a failed check's log or a console, under what it explains. Not for output the person ran: that is a shell.",
+    controls: &[Control::toggle("reading", "Reading")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        let lines = "running 12 tests\ntest reads_in_order ... ok\ntest resumes_after_partial_line ... FAILED\n\ntest result: FAILED. 11 passed; 1 failed";
+        col().w(480.0).child(crate::views::log::log(&c, "story/log", (!a.toggle("reading")).then_some(lines), "Reading the log…", 200.0))
+    },
+    code: |_| "log(&c, \"check/log\", s.log.as_deref(), \"Reading the log…\", 240.0)".to_owned(),
+};
+
+pub const REPORT: Story = Story {
+    id: "report",
+    title: "Report",
+    group: "Views",
+    summary: "What went wrong, at the top of the window, with marks dropped on what was pointed at.",
+    usage: "For reporting a glitch. A click on the window drops a numbered mark into the words where the caret is.",
+    controls: &[],
+    render: |_, dark| {
+        use crate::views::report::{report, token};
+        let c = Colors::new(dark);
+        let words = row().gap(space::s1()).items_center().child(text("The row under it jumped").font(crate::text::body()).color(c.text)).child(token(&c, 1));
+        report(&c, "story/report", words, "Click again to mark something else", "12 min recorded", |_: &mut ()| {})
+    },
+    code: |_| "report(&c, \"glitch\", field, hint, &recorded, |s: &mut App| s.send_report())".to_owned(),
+};
+
+pub const BAND: Story = Story {
+    id: "band",
+    title: "Band",
+    group: "Views",
+    summary: "What a mod says over the composer: one line on its top edge, or a card when opened.",
+    usage: "For a mod's ask. Its moves are small buttons with their keys; more than one mod, or more than a line, opens to the card.",
+    controls: &[Control::toggle("open", "Open")],
+    render: |a, dark| {
+        use crate::views::band::{card, fold, lip};
+        let c = Colors::new(dark);
+        let close = crate::components::RowTool::new("story/band/close", &crate::icons::CLOSE, "Close").build(&c);
+        let moves = vec![crate::components::Button::new("story/band/collect", "Collect").kind(crate::components::Kind::Ghost).small().muted().hint("⌃1").build(&c)];
+        col().w(560.0).child(if a.toggle("open") {
+            card(&c, "story/band", fold(&c, "story/band/fold", true), vec![("lantern-notes".into(), vec![text("3 changes since the last notes.").font(crate::text::body()).color(c.text)])])
+        } else {
+            lip(&c, "story/band", "lantern-notes · 3 changes since the last notes", 0, moves, fold(&c, "story/band/open", false), close)
+        })
+    },
+    code: |_| "lip(&c, \"band\", &words, more, moves, fold(&c, \"band/open\", false), close)".to_owned(),
+};
+
+pub const LIGHTBOX: Story = Story {
+    id: "lightbox",
+    title: "Lightbox",
+    group: "Views",
+    summary: "A picture over the window: where it is among the others, its zoom, its moves.",
+    usage: "For a picture the session showed or was sent. ← and → step through, + − and 0 zoom, Esc closes.",
+    controls: &[Control::toggle("zoomed", "Zoomed")],
+    render: |a, dark| {
+        use crate::views::lightbox::Lightbox;
+        let c = Colors::new(dark);
+        let pic = rune::el().w(320.0).h(200.0).fill(c.surface);
+        let thumb = || rune::el().w(64.0).h(40.0).fill(c.surface);
+        col().w(720.0).h(420.0).child(
+            Lightbox::new("story/lightbox", "settings-tabs.png", pic).facts("1280 × 800").at(1, 3).zoom(a.toggle("zoomed").then_some(200)).thumb(thumb(), false).thumb(thumb(), true).thumb(thumb(), false).build(|_: &mut (), _| {}),
+        )
+    },
+    code: |_| "Lightbox::new(\"lightbox\", &name, well)\n    .facts(facts)\n    .at(i, n)\n    .zoom(s.zoom)\n    .build(|s: &mut App, ask| s.lightbox(ask))".to_owned(),
+};
