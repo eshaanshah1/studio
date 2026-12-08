@@ -20,15 +20,19 @@ pub const BUTTON: Story = Story {
     title: "Button",
     group: "Components",
     summary: "An action: a label, an optional icon, and one of three weights.",
-    usage: "Primary for the one main action in view; Secondary for the rest; Ghost in toolbars and lists, where many sit together.",
+    usage: "Primary for the one main action in view; Secondary for the rest; Ghost in toolbars and lists, where many sit together. Small for a press inside a row of text, like a pull request's Squash beside its title: a 20-point face that still answers a 24-point press.",
     controls: &[
         Control::choice("kind", "Kind", &["Secondary", "Primary", "Ghost"]),
         Control::toggle("icon", "Icon"),
         Control::toggle("icon_only", "Icon only"),
         Control::toggle("hint", "Key hint"),
+        Control::toggle("small", "Small"),
     ],
     render: |a, dark| {
         let mut b = Button::new("story/button", "New palette").kind(kind(a.choice("kind")));
+        if a.toggle("small") {
+            b = b.small();
+        }
         if a.toggle("hint") {
             b = b.hint("1");
         }
@@ -53,6 +57,9 @@ pub const BUTTON: Story = Story {
         }
         if a.toggle("hint") {
             s += "\n    .hint(\"1\")";
+        }
+        if a.toggle("small") {
+            s += "\n    .small()";
         }
         s + "\n    .build(&c)\n    .on_press(|s: &mut App| ..)"
     },

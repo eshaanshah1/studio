@@ -20,6 +20,17 @@ pub enum Kind {
 /// Settled 2026-12-05: kept at 28 with Small labels after trying 32 and Body-size labels.
 pub const HEIGHT: f32 = 28.0;
 
+/// A small button's face: the web's `size="sm"`, for a press inside a row of text (a pull
+/// request's "Squash" beside its title), where the full height would outweigh the row.
+pub const SMALL: f32 = 20.0;
+
+/// What a small button answers to: its face and two points above and below, so it stays as easy
+/// to press as it was before it shrank.
+pub const SMALL_HIT: f32 = 24.0;
+
+/// A small button's icon.
+const SMALL_ICON: f32 = 14.0;
+
 pub struct Button {
     key: String,
     label: String,
@@ -27,11 +38,12 @@ pub struct Button {
     kind: Kind,
     icon_only: bool,
     hint: Option<String>,
+    small: bool,
 }
 
 impl Button {
     pub fn new(key: impl Into<String>, label: impl Into<String>) -> Button {
-        Button { key: key.into(), label: label.into(), icon: None, kind: Kind::Secondary, icon_only: false, hint: None }
+        Button { key: key.into(), label: label.into(), icon: None, kind: Kind::Secondary, icon_only: false, hint: None, small: false }
     }
 
     pub fn icon(mut self, icon: &'static Icon) -> Self {
@@ -51,6 +63,13 @@ impl Button {
         self
     }
 
+    /// The small size: a 20-point face with Small text and tight sides, inside a 24-point hit
+    /// area. For a press that sits in a row of text rather than a toolbar or a footer.
+    pub fn small(mut self) -> Self {
+        self.small = true;
+        self
+    }
+
     pub fn kind(mut self, kind: Kind) -> Self {
         self.kind = kind;
         self
@@ -62,18 +81,21 @@ impl Button {
             Kind::Secondary => (Some(c.surface), c.text, Color::TRANSPARENT),
             Kind::Ghost => (None, c.text, c.hover),
         };
+        let small = self.small;
+        let (height, icon) = if small { (SMALL, SMALL_ICON) } else { (HEIGHT, crate::icons::SIZE) };
         let mut b = row()
-            .key(self.key)
-            .role("button")
-            .label(self.label.clone())
-            .focusable(true)
-            .h(HEIGHT)
-            .gap(space::s1_5())
+            .h(height)
+            .gap(if small { space::s1() } else { space::s1_5() })
             .center()
-            .radius(radius::md())
-            .hover(hover)
-            .cursor(Cursor::Pointer);
-        b = if self.icon_only { b.w(HEIGHT) } else { b.px(if self.icon.is_some() { space::s2() } else { space::s3() }) };
+            .radius(if small { radius::sm() } else { radius::md() })
+            .hover(hover);
+        b = if self.icon_only {
+            b.w(height)
+        } else if small {
+            b.px(space::s1_5())
+        } else {
+            b.px(if self.icon.is_some() { space::s2() } else { space::s3() })
+        };
         if let Some(f) = fill {
             b = b.fill(f);
         }
@@ -84,18 +106,37 @@ impl Button {
             b = secondary(b, c);
         }
         if let Some(i) = self.icon {
-            b = b.child(crate::icons::balanced(i, crate::icons::SIZE, ink));
+            b = b.child(crate::icons::balanced(i, icon, ink));
         }
         if !self.icon_only {
-            b = b.child(text(self.label).font(ty::small_strong()).color(ink));
+            let label = text(self.label.clone()).color(ink);
+            b = b.child(if small { label.font(ty::small()).single_line() } else { label.font(ty::small_strong()) });
             if let Some(h) = self.hint {
                 // Quieter than the label: its ink at half strength on the accent, faint elsewhere.
                 let hint = text(h).font(ty::small()).single_line();
                 b = b.child(if self.kind == Kind::Primary { hint.color(ink).opacity(0.6) } else { hint.color(c.text_faint) });
             }
         }
-        b
+        if !small {
+            return press(b, self.key, self.label);
+        }
+        // The press goes on a clear band around the face, so the face keeps its own hover and
+        // the band answers the two points above and below it. The sink and dim move from the face to
+        // the band, so a press in its edges sinks the face as well.
+        let face = b.press_offset(0.0, 0.0).press_brightness(f32::NAN);
+        let band = row().h(SMALL_HIT).center().radius(radius::sm()).child(face);
+        let band = press(band, self.key, self.label);
+        match self.kind {
+            Kind::Primary => band.press_offset(0.0, 1.0).press_brightness(0.92),
+            Kind::Secondary => band.press_offset(0.0, 1.0).press_brightness(0.94),
+            Kind::Ghost => band,
+        }
     }
+}
+
+/// What makes an element a button: its key, its name, focus and the pointer.
+fn press(b: El, key: String, label: String) -> El {
+    b.key(key).role("button").label(label).focusable(true).cursor(Cursor::Pointer)
 }
 
 /// Settled 2026-12-05 ("Edges", from Machined): the face stays the accent, flat, and the depth
