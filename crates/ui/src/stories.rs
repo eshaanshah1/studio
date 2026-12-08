@@ -3,7 +3,7 @@
 use rune::{El, row, text};
 
 use crate::color::Colors;
-use crate::components::{Block, BlockStyle, Button, Chip, Choice, ChoiceRow, ChoiceTile, Kind, Lane, Look, Menu, MenuItem, Timeline, Trigger, input, menu, select, card, segmented, switch};
+use crate::components::{Block, BlockStyle, Button, Chip, RowTool, date_time, Choice, ChoiceRow, ChoiceTile, Kind, Lane, Look, Menu, MenuItem, Timeline, Trigger, input, menu, select, card, segmented, switch};
 use crate::story::{Args, Control, Story};
 use crate::{space, text as ty};
 
@@ -479,8 +479,47 @@ pub const COMPOSER: Story = Story {
 };
 
 /// Every component's story, in sidebar order.
+pub const ROW_TOOL: Story = Story {
+    id: "row-tool",
+    title: "Row tool",
+    group: "Components",
+    summary: "An icon that acts on the row it sits in, shown while the pointer is on the row.",
+    usage: "For the one or two things a list row offers in place (snooze it, settle it), at the row's right end in place of what the row shows there at rest. Lit while what it opened is open or while it is dragged. More than two wants the row's menu.",
+    controls: &[Control::toggle("lit", "Lit")],
+    render: |a, dark| {
+        let c = Colors::new(dark);
+        row()
+            .gap(space::s0_5())
+            .child(RowTool::new("story/row-tool/snooze", &crate::icons::TIME, "Snooze").lit(a.toggle("lit")).build(&c))
+            .child(RowTool::new("story/row-tool/settle", &crate::icons::CHECKMARK, "Settle").build(&c))
+    },
+    code: |a| {
+        let lit = if a.toggle("lit") { "\n    .lit(s.snooze_open)" } else { "" };
+        format!("RowTool::new(\"snooze\", &icons::TIME, \"Snooze\"){lit}\n    .build(&c)\n    .on_press(|s: &mut App| ..)")
+    },
+};
+
+pub const DATE_TIME: Story = Story {
+    id: "date-time",
+    title: "Date and time",
+    group: "Components",
+    summary: "A date and a time, typed or stepped segment by segment.",
+    usage: "For a moment the person names exactly, when the quick picks beside it don't fit: snoozing until a time, sending later. Order the date and pick the hour cycle as the Mac is set; bound it to the moments that make sense.",
+    controls: &[Control::choice("order", "Order", &["en-US", "en-GB", "ISO"]), Control::toggle("h12", "12-hour")],
+    render: |a, dark| {
+        use crate::components::date_time::{DateTimeField, DateTimeFieldState, DateTimeValue, DateValue, TimeValue};
+        let at = DateTimeValue::new(DateValue::new(2026, 12, 10).expect("a date"), TimeValue::new(14, 30, 0).expect("a time"));
+        let state = DateTimeFieldState::new(Some(at));
+        let f = DateTimeField::new(&state).key("story/date-time").label("When").locale(if a.choice("order") == "ISO" { "" } else { a.choice("order") }).hour_12(a.toggle("h12"));
+        row().w(280.0).child(date_time(&Colors::new(dark), f))
+    },
+    code: |a| {
+        format!("date_time(&c, DateTimeField::new(&s.when)\n    .key(\"when\")\n    .locale(\"{}\")\n    .hour_12({})\n    .on_edit(|s: &mut App| &mut s.when))", a.choice("order"), a.toggle("h12"))
+    },
+};
+
 pub fn all() -> Vec<Story> {
-    vec![BUTTON, INPUT, SELECT, MENU, CHIP, CHOICE_ROW, CHOICE_TILE, SEGMENTED, SWITCH, CARD, TIMELINE, COMPOSER, PERMISSION, QUESTION, SECRETS]
+    vec![BUTTON, INPUT, SELECT, MENU, CHIP, ROW_TOOL, DATE_TIME, CHOICE_ROW, CHOICE_TILE, SEGMENTED, SWITCH, CARD, TIMELINE, COMPOSER, PERMISSION, QUESTION, SECRETS]
 }
 
 
