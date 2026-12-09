@@ -371,7 +371,7 @@ pub fn answered(c: &Colors, said: &[Said]) -> El {
     let pairs = said.iter().enumerate().map(|(i, s)| {
         let mut answer = row().key("answer").w_full().gap(space::s2()).items_center().flex_wrap();
         answer = match &s.answer {
-            Some(a) => answer.child(text(a.clone()).font(ty::body()).color(c.text).selectable(true).wrap_anywhere().min_w(0.0)),
+            Some(a) => answer.child(text(a.clone()).font(ty::body()).color(c.text).selectable(true).wrap_anywhere().shrink()),
             None => answer.child(text("not answered").font(ty::body()).color(c.text_faint)),
         };
         if let Some(by) = &s.by {
@@ -577,5 +577,18 @@ mod tests {
         assert!(bubble.rect[2] <= super::BUBBLE_MAX, "the bubble keeps to its width: {:?}", bubble.rect);
         // One line, had it run past the edge; broken inside the word, several.
         assert!(words.rect[3] > 3.0 * crate::text::body().line_height, "the word wraps: {:?}", words.rect);
+    }
+
+    #[test]
+    fn a_long_answer_wraps_inside_the_bubble() {
+        let words = "its broken into three parts for one. models are not grouped by provider. just in general it takes a lot of work to switch between them".to_owned();
+        let said = vec![super::Said { asked: "What's most wrong with the one you use now?".into(), answer: Some(words.clone()), by: None }];
+        let mut rt = Runtime::new(said, |s: &Vec<super::Said>, _| super::answered(&Colors::new(true), s), (1400.0, 600.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        let els = rt.elements();
+        let bubble = els.iter().find(|e| e.key.as_deref() == Some("bubble")).expect("the bubble");
+        let answer = els.iter().find(|e| e.text.as_deref() == Some(words.as_str())).expect("the answer");
+        assert!(answer.rect[0] + answer.rect[2] <= bubble.rect[0] + bubble.rect[2], "the answer keeps inside the bubble: {:?} in {:?}", answer.rect, bubble.rect);
+        assert!(answer.rect[3] > 1.5 * crate::text::body().line_height, "the answer wraps: {:?}", answer.rect);
     }
 }
