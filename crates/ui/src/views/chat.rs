@@ -3,8 +3,8 @@
 //! the tools the agent used as hairline rows between them. Any message can have a row above and a
 //! row below of words and actions, whatever the app needs them to say (who sent it, that it's
 //! queued, when it was read; copy it, link to it), and can be dimmed. What the person wrote can
-//! also carry its actions in a small float over its bubble's top corner, as the replies carry
-//! theirs in the row below.
+//! also carry its actions in a small float over its bubble's top corner. A reply's row below that
+//! holds only actions is a float too, over the reply's bottom edge, so it takes no room at rest.
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -120,7 +120,8 @@ pub struct Turn {
     pub above: Vec<Item>,
     pub below: Vec<Item>,
     /// On what the person wrote: actions in a small float over the bubble's top corner, shown
-    /// while the pointer is on the message (or one has focus), as the row below shows a reply's.
+    /// while the pointer is on the message (or one has focus), as a reply's row below of only
+    /// actions floats over its bottom edge.
     pub corner: Vec<Item>,
     /// Drawn faded, its rows kept clear.
     pub dimmed: bool,
@@ -280,13 +281,19 @@ pub fn chat_linked<S: 'static>(c: &Colors, key: &str, turns: &[Turn], links: Opt
             turn = turn.child(items(c, "above", &turns[i].above, mine, i, &on_action));
         }
         let body = if turns[i].dimmed { body.opacity(0.5) } else { body };
+        // A reply's row below that holds only its actions takes no room: they float over the
+        // reply's bottom edge while the pointer is on it, as the person's do over their bubble's top.
+        let below = &turns[end].below;
+        let floats = !mine && !below.is_empty() && below.iter().all(|i| matches!(i, Item::Action { .. }));
         let body = if mine && !turns[i].corner.is_empty() {
-            col().w_full().child(body).child(corner(c, &turns[i].corner, i, &on_action))
+            col().w_full().child(body).child(corner(c, &turns[i].corner, i, &on_action, Edge::Top))
+        } else if floats {
+            col().w_full().child(body).child(corner(c, below, end, &on_action, Edge::Bottom))
         } else {
             body
         };
         turn = turn.child(body.key("body"));
-        if !turns[end].below.is_empty() {
+        if !below.is_empty() && !floats {
             turn = turn.child(items(c, "below", &turns[end].below, mine, end, &on_action));
         }
         out = out.child(turn);
@@ -555,10 +562,19 @@ fn action<S: 'static>(c: &Colors, i: usize, item: &Item, turn: usize, on_action:
         .child(icons::balanced(icon, 14.0, c.text_muted))
 }
 
-/// The float over the person's bubble: its actions side by side on the page's surface, pinned
-/// over the bubble's top corner at the speaker's edge. It shows while the pointer is on the
-/// message, or while one of its actions is held shown (its menu open).
-fn corner<S: 'static>(c: &Colors, items: &[Item], turn: usize, on_action: &OnAction<S>) -> El {
+/// Which edge of a message its float of actions sits over.
+enum Edge {
+    /// The person's bubble: over its top corner at the speaker's edge.
+    Top,
+    /// A reply: over its bottom edge at the start, where its row below would have been.
+    Bottom,
+}
+
+/// The float over a message: its actions side by side on the page's surface, pinned over the
+/// person's bubble's top corner at the speaker's edge, or a reply's bottom edge at its start. It
+/// shows while the pointer is on the message, or while one of its actions is held shown (its
+/// menu open).
+fn corner<S: 'static>(c: &Colors, items: &[Item], turn: usize, on_action: &OnAction<S>, edge: Edge) -> El {
     let held = items.iter().any(|i| matches!(i, Item::Action { shown: true, .. }));
     let pill = row()
         .key("corner")
@@ -568,8 +584,11 @@ fn corner<S: 'static>(c: &Colors, items: &[Item], turn: usize, on_action: &OnAct
         .radius(radius::md())
         .fill(c.background)
         .border(1.0, c.border)
-        .children(items.iter().enumerate().map(|(i, item)| action(c, i, item, turn, on_action)))
-        .pin(None, Some(-space::s5()), Some(space::s2()), None);
+        .children(items.iter().enumerate().map(|(i, item)| action(c, i, item, turn, on_action)));
+    let pill = match edge {
+        Edge::Top => pill.pin(None, Some(-space::s5()), Some(space::s2()), None),
+        Edge::Bottom => pill.pin(Some(-space::s0_5()), None, None, Some(-(space::s6() + space::s0_5()))),
+    };
     if held { pill } else { pill.group_opacity(0.0, 1.0) }
 }
 
