@@ -36,7 +36,7 @@ pub fn aside<S: 'static>(c: &Colors, key: &str, question: &str, answer: Answer, 
     let said = |out: El, words: El| out.child(col().w_full().pr(space::s1_5()).child(words)).child(text("Esc to dismiss. The session did not see this.").font(ty::small()).color(c.text_faint).pb(space::s1_5()));
     match answer {
         Answer::Waiting => out.child(row().gap(space::s2()).items_center().pb(space::s1_5()).child(clock(c, 0.3, None, None)).child(text("Answering").font(ty::small()).color(c.text_muted))),
-        Answer::Said(a) => said(out, reply(c, a)),
+        Answer::Said(a) => said(out, reply::<S>(c, a)),
         Answer::Failed(e) => said(out, text(e.to_owned()).font(ty::body()).color(c.text_muted).wrap()),
     }
 }

@@ -10,7 +10,7 @@
 use rune::{El, Icon, ScrollSpec, col, el, row, text};
 
 use crate::color::Colors;
-use crate::views::chat::reply;
+use crate::views::chat::prose;
 use crate::{icons, space, text as ty};
 
 /// The tallest a call's body grows before it scrolls.
@@ -90,7 +90,7 @@ impl Permission {
                     .gap(space::s2())
                     .items_start()
                     .child(el().h(ty::body().line_height).center().child(icons::balanced(&rune_kit::glyphs::INFO, 14.0, c.text_faint)))
-                    .child(col().grow(1.0).min_w(0.0).child(reply(c, &r))),
+                    .child(col().grow(1.0).min_w(0.0).child(prose(c, &r))),
             );
         }
         out = out.child(row().key("answers").w_full().flex_wrap().gap(space::s1_5()).children(self.answers));
@@ -103,5 +103,5 @@ impl Permission {
 
 /// A command as the card shows it: a code block, one statement a line.
 pub fn code(c: &Colors, command: &str) -> El {
-    reply(c, &format!("```sh\n{command}\n```"))
+    prose(c, &format!("```sh\n{command}\n```"))
 }

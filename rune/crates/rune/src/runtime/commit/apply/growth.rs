@@ -221,7 +221,7 @@ impl RuntimeCore {
                     h = (h - laid.view().stream_height_lag(width, scale)).max(0.0);
                 }
             }
-            let (duration, glide) = (tx.motion.map_or(0.0, |m| m.spring().duration * 1.15), nodes[j].glide.map(|s| (s, self.fold_limit(id))));
+            let (duration, glide) = (tx.motion.map_or(0.0, |m| m.spring().duration * 1.15), nodes[j].glide.map(|s| (s, if revealed(nodes, j, tx) { f32::INFINITY } else { self.fold_limit(id) })));
             let hidden = if glide.is_some() { self.fold_hidden_above(nodes, j, h) } else { None };
             if existed && !cut && !nodes[j].virtual_mount && nodes[j].glide.is_some() && !self.motion.grows.contains_key(&id) { opened.push(id); }
             let g = self.motion.grows.entry(id).or_insert_with(|| {
@@ -330,6 +330,16 @@ impl RuntimeCore {
 /// Whether a row growing at a pinned end rides up from its bottom (`ride_from_end`): a fold
 /// opening from rest or again while lifted. A streaming row, or one still climbing off its
 /// stream, follows its fill from the top instead; riding it would fight the pace.
+/// Whether a reveal the commit asks for (`Tx::scroll_into_view`, `Tx::scroll_center`) names
+/// fold row `j` of `nodes` or something in it. The viewport then follows what the fold opens,
+/// so all of it glides and none of it lands out of sight (`RuntimeCore::fold_limit`).
+fn revealed(nodes: &[Node], j: usize, tx: &Tx) -> bool {
+    let Some(cold) = tx.cold().filter(|c| !c.scroll_to.is_empty()) else { return false };
+    let mut end = j + 1;
+    while end < nodes.len() && nodes[end].parent.is_some_and(|p| p >= j) { end += 1; }
+    cold.scroll_to.iter().any(|r| nodes[j..end].iter().any(|n| n.named(&r.key)))
+}
+
 fn rides_from_end(g: &GrowTrack) -> bool {
     !g.streaming && !g.paced() && (g.lift() > 0.0 || (g.glide().is_some() && g.target > 1e-4))
 }
