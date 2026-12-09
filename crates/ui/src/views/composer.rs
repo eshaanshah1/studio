@@ -9,9 +9,10 @@
 
 use std::rc::Rc;
 
-use rune::{Cursor, El, LoopSpec, Span, TextEdit, Tx, auto_grow, col, edit_access, el, row, text, text_input};
+use rune::{Cursor, El, LoopSpec, TextEdit, Tx, auto_grow, col, edit_access, el, row, text, text_input};
 
 use crate::color::Colors;
+use crate::views::draft;
 use crate::{icons, radius, space, text as ty};
 
 /// How many lines the field grows to before it scrolls.
@@ -30,12 +31,14 @@ pub struct Composer {
     ready: bool,
     field: Option<Box<dyn FnOnce(El) -> El>>,
     send: Option<Box<dyn FnOnce(El) -> El>>,
-    command: Option<String>,
+    /// The commands the field knows: every name and alias, then the skills.
+    commands: Vec<String>,
+    skills: Vec<String>,
 }
 
 impl Composer {
     pub fn new(key: impl Into<String>) -> Composer {
-        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), attachments: Vec::new(), dock: None, note: None, busy: false, ready: false, field: None, send: None, command: None }
+        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), attachments: Vec::new(), dock: None, note: None, busy: false, ready: false, field: None, send: None, commands: Vec::new(), skills: Vec::new() }
     }
 
     /// Shown while the field is empty, and its name for assistive tech.
@@ -91,11 +94,14 @@ impl Composer {
         self
     }
 
-    /// The message opens with `word`, a command the app knows, finished (a space after it): the
-    /// field inks it as a link, and one band of light crosses it the moment it becomes one, then
-    /// it is still. A new word sweeps again; the same one, kept, does not.
-    pub fn command(mut self, word: Option<String>) -> Self {
-        self.command = word;
+    /// The commands the app knows, without their slash: `all` (every name and alias) count at the
+    /// start of the message, `skills` anywhere in it. The field inks one once it is finished (a
+    /// space after it), as it inks the draft's markdown (`draft`), and one band of light crosses
+    /// the opening one the moment it becomes one, then it is still. A new word sweeps again; the
+    /// same one, kept, does not.
+    pub fn commands(mut self, all: impl IntoIterator<Item = String>, skills: impl IntoIterator<Item = String>) -> Self {
+        self.commands = all.into_iter().collect();
+        self.skills = skills.into_iter().collect();
         self
     }
 
@@ -141,10 +147,9 @@ impl Composer {
             .caret(c.caret, c.accent.alpha(0.4))
             .on_edit(edit_access(move |s: &mut S| edits(s)))
             .on_submit(move |s: &mut S, tx: &mut Tx| on_return(s, tx));
-        let field = match &self.command {
-            Some(w) if edit.text.starts_with(w.as_str()) => field.decorations(vec![Span::new(0, w.len()).color(c.caret)]),
-            _ => field,
-        };
+        let names = draft::Names { all: &self.commands, skills: &self.skills };
+        let field = draft::ink(field, edit, names, c);
+        let opening = draft::opening(&edit.text, names);
         let field = match self.field.take() {
             Some(f) => f(field),
             None => field,
@@ -192,7 +197,7 @@ impl Composer {
             .pl(space::s3())
             .pr(space::s1_5())
             .py(space::s1_5())
-            .child(col().key("grow").grow(1.0).min_w(0.0).py(space::s1()).child(auto_grow(field, 1, MAX_LINES)).children(self.command.as_deref().filter(|w| edit.text.starts_with(w)).map(|w| shine(c, w))))
+            .child(col().key("grow").grow(1.0).min_w(0.0).py(space::s1()).child(auto_grow(field, 1, MAX_LINES)).children(opening.as_deref().map(|w| shine(c, w))))
             .child(button);
         // What goes with the message sits above its words, and the surface grows to hold it.
         let mut top = col().key("top").w_full().fill(c.surface).corners(if bare { [r - 1.0; 4] } else { [r - 1.0, r - 1.0, 0.0, 0.0] });
