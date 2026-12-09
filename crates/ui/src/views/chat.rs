@@ -299,9 +299,11 @@ fn over(c: &Colors, s: &str, shots: Vec<El>) -> El {
 }
 
 /// What the person wrote: a bubble at the right, one step above the page, its corner by the
-/// edge squared off toward the speaker.
+/// edge squared off toward the speaker. A word too long for a line (a link, a path, a hash)
+/// breaks inside itself rather than run past the bubble's edge, as the web's
+/// `overflow-wrap: anywhere`; so does every word the conversation draws.
 pub fn user(c: &Colors, s: &str) -> El {
-    bubble(c, text(s.to_owned()).font(ty::body()).color(c.text).selectable(true).wrap())
+    bubble(c, text(s.to_owned()).font(ty::body()).color(c.text).selectable(true).wrap_anywhere())
 }
 
 /// The person's bubble around `inside`.
@@ -317,27 +319,27 @@ pub fn answered(c: &Colors, said: &[Said]) -> El {
     let pairs = said.iter().enumerate().map(|(i, s)| {
         let mut answer = row().key("answer").w_full().gap(space::s2()).items_center().flex_wrap();
         answer = match &s.answer {
-            Some(a) => answer.child(text(a.clone()).font(ty::body()).color(c.text).selectable(true).wrap().min_w(0.0)),
+            Some(a) => answer.child(text(a.clone()).font(ty::body()).color(c.text).selectable(true).wrap_anywhere().min_w(0.0)),
             None => answer.child(text("not answered").font(ty::body()).color(c.text_faint)),
         };
         if let Some(by) = &s.by {
             answer = answer.child(text(by.clone()).font(ty::small()).color(c.text_faint).single_line());
         }
-        col().key(format!("q{i}")).w_full().gap(space::s0_5()).child(text(s.asked.clone()).font(ty::small()).color(c.text_muted).wrap().key("asked")).child(answer)
+        col().key(format!("q{i}")).w_full().gap(space::s0_5()).child(text(s.asked.clone()).font(ty::small()).color(c.text_muted).wrap_anywhere().key("asked")).child(answer)
     });
     bubble(c, col().w_full().gap(space::s3()).children(pairs))
 }
 
 /// What the agent wrote back: Markdown across the width, in the body face.
 pub fn reply(c: &Colors, md: &str) -> El {
-    col().w_full().child(Markdown::new(md.to_owned()).selectable(true).render(&style(c)))
+    col().w_full().child(Markdown::new(md.to_owned()).selectable(true).wrap_anywhere(true).render(&style(c)))
 }
 
 /// A reply with what a search looks for marked on the `found` ground.
 pub fn reply_found(c: &Colors, md: &str, query: &str) -> El {
     let marks = rune_kit::markdown::find(md, query, Case::Insensitive);
     let style = style(c).highlight_bg(c.found).highlight_fg(Some(c.text));
-    col().w_full().child(Markdown::new(md.to_owned()).highlights(marks).selectable(true).render(&style))
+    col().w_full().child(Markdown::new(md.to_owned()).highlights(marks).selectable(true).wrap_anywhere(true).render(&style))
 }
 
 /// Plain words with every match of `query` on the `found` ground, ignoring case.
@@ -353,7 +355,7 @@ pub fn found_text(c: &Colors, words: &str, query: &str) -> El {
             from = start + q.len();
         }
     }
-    rich(words.to_owned(), spans).font(ty::body()).color(c.text).selectable(true).wrap()
+    rich(words.to_owned(), spans).font(ty::body()).color(c.text).selectable(true).wrap_anywhere()
 }
 
 /// Tools the agent used, one row each, with hairlines above, between and below.
@@ -483,4 +485,24 @@ fn style(c: &Colors) -> MarkdownStyle {
         .code_block_font(ty::mono())
         .code_block_radius(radius::md())
         .rule(c.border)
+}
+
+#[cfg(test)]
+mod tests {
+    use rune::{Env, Runtime};
+
+    use crate::color::Colors;
+
+    #[test]
+    fn a_word_too_long_for_the_bubble_breaks_inside_it() {
+        let word = format!("https://share.example.test/s?k={}", "aGVsbG8ud29ybGQuZXhhbXBsZQ".repeat(8));
+        let mut rt = Runtime::new(word.clone(), |w: &String, _| super::user(&Colors::new(true), w), (900.0, 600.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        let els = rt.elements();
+        let bubble = els.iter().find(|e| e.key.as_deref() == Some("bubble")).expect("the bubble");
+        let words = els.iter().find(|e| e.text.as_deref() == Some(word.as_str())).expect("its words");
+        assert!(bubble.rect[2] <= super::BUBBLE_MAX, "the bubble keeps to its width: {:?}", bubble.rect);
+        // One line, had it run past the edge; broken inside the word, several.
+        assert!(words.rect[3] > 3.0 * crate::text::body().line_height, "the word wraps: {:?}", words.rect);
+    }
 }
