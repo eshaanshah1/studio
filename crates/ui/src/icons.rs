@@ -1,5 +1,6 @@
 //! The icons: IBM Carbon (Apache-2.0, see `icons/LICENSE`), drawn on a 32 grid; and the web's
-//! snowflake, from Lucide (ISC), redrawn on the same grid.
+//! snowflake, from Lucide (ISC), redrawn on the same grid. The named ones below are those the
+//! apps share; all of Carbon is in [`carbon`].
 
 use rune::{Color, El, Icon, el};
 
@@ -21,6 +22,15 @@ pub fn balance(i: &Icon) -> f32 {
 /// `i` in a `size` box, balanced (see [`balance`]), in `color`.
 pub fn balanced(i: &'static Icon, size: f32, color: Color) -> El {
     el().size(size, size).center().child(rune::icon(i, size * balance(i)).color(color))
+}
+
+/// Every Carbon icon, by its name in screaming snake case: `carbon::WORKFLOW_AUTOMATION` is
+/// Carbon's `workflow-automation`, and one led by a digit takes a `_` (`carbon::_3D_CURSOR`).
+/// An app carries only the ones it names. Browse them at <https://carbondesignsystem.com/elements/icons/library/>.
+#[allow(clippy::doc_markdown)]
+pub mod carbon {
+    use rune::Icon;
+    include!(concat!(env!("OUT_DIR"), "/carbon.rs"));
 }
 
 macro_rules! carbon {
