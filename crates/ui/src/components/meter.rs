@@ -1,5 +1,5 @@
 //! Meters: how much of something is used, small enough for a row of them in a side pane. A
-//! budget is a clock (the arc is what is spent, the hand how far through its window it is); what
+//! budget is a clock (the arc is what is spent, a tick across the ring how far through its window it is); what
 //! a process holds is a trace (its last minute as a line, so a build running reads as a raised
 //! line and a spike as a peak). Each sits before its figure and its name, small. Neither is
 //! coloured: a budget ahead of its pace takes the ink the app hands it for that.
@@ -34,9 +34,12 @@ pub fn clock(c: &Colors, spent: f32, through: Option<f32>, hot: Option<Color>) -
         shape = shape.stroke_path(&Path::from_svg(&arc), 2.0, LineCap::Round, ink);
     }
     if let Some(t) = through {
-        let (hx, hy) = at(t.clamp(0.0, 1.0));
-        let (hx, hy) = (m + (hx - m) * 0.6, m + (hy - m) * 0.6);
-        shape = shape.stroke_path(&Path::from_svg(&format!("M{m} {m} L{hx} {hy}")), 1.25, LineCap::Round, c.text_faint);
+        // A tick across the ring where the window's clock is, in full ink: spent past it is ahead
+        // of pace, as the web's `ART.clock` draws it.
+        let (x, y) = at(t.clamp(0.0, 1.0));
+        let along = |k: f32| (m + (x - m) * k, m + (y - m) * k);
+        let ((x0, y0), (x1, y1)) = (along(0.55), along(1.25));
+        shape = shape.stroke_path(&Path::from_svg(&format!("M{x0} {y0} L{x1} {y1}")), 1.25, LineCap::Round, c.text);
     }
     canvas(shape).size(CLOCK, CLOCK)
 }
