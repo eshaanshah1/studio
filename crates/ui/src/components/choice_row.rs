@@ -25,12 +25,23 @@ fn hint(c: &Colors, key: &str) -> El {
     el().h(ty::body().line_height).center().child(text(key.to_owned()).font(ty::small()).color(c.text_faint).single_line()).key("hint")
 }
 
-/// The choice's words, then what picking it means and its tag in one quiet line under them.
+/// The tag ("Suggested"): a pill in the accent's brighter step on a wash of it, set on the first
+/// line's middle beside the words, so the choice it marks is seen before any is read.
+fn tag_pill(c: &Colors, tag: &str) -> El {
+    let pill = el().key("tag").px(space::s1_5()).py(space::s0_5()).radius(radius::sm()).fill(c.caret.alpha(if c.dark { 0.18 } else { 0.12 })).child(text(tag.to_owned()).font(ty::small_strong()).color(c.caret).single_line());
+    el().h(ty::body().line_height).center().child(pill)
+}
+
+/// The choice's words with its tag beside them, then what picking it means in a quiet line under them.
 fn lines(c: &Colors, label: &str, detail: Option<&str>, tag: Option<&str>) -> El {
-    let mut out = col().key("lines").grow(1.0).min_w(0.0).child(text(label.to_owned()).font(ty::body()).color(c.text).wrap());
-    let under: Vec<&str> = detail.into_iter().chain(tag).collect();
-    if !under.is_empty() {
-        out = out.child(text(under.join(" · ")).font(ty::small()).color(c.text_muted).wrap());
+    let words = text(label.to_owned()).font(ty::body()).color(c.text).wrap();
+    let first = match tag {
+        Some(t) => row().w_full().gap(space::s2()).items_start().child(words.min_w(0.0).shrink()).child(tag_pill(c, t)),
+        None => words,
+    };
+    let mut out = col().key("lines").grow(1.0).min_w(0.0).child(first);
+    if let Some(d) = detail {
+        out = out.child(text(d.to_owned()).font(ty::small()).color(c.text_muted).wrap());
     }
     out
 }
@@ -58,7 +69,7 @@ impl ChoiceRow {
         self
     }
 
-    /// A word about it after the detail ("Suggested").
+    /// A word about it, in a pill beside its words ("Suggested").
     pub fn tag(mut self, s: impl Into<String>) -> Self {
         self.tag = Some(s.into());
         self

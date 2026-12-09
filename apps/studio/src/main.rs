@@ -252,6 +252,7 @@ fn main() {
             }),
             ("segmented", |s| s.go(Route::Story("segmented"))),
             ("card", |s| s.go(Route::Story("card"))),
+            ("question", |s| s.go(Route::Story("question"))),
             ("timeline", |s| {
                 s.go(Route::Story("timeline"));
                 s.combos.insert("timeline", 7);
