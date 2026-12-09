@@ -216,8 +216,8 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
                 _ => (sent_with(c, s, &turns[i].pictures, i, &on_action), i),
             },
             Kind::Reply(md) => match &turns[i].found {
-                Some(q) => (reply_found(c, md, q), i),
-                None => (reply(c, md), i),
+                Some(q) => (reply_found::<S>(c, md, q), i),
+                None => (reply::<S>(c, md), i),
             },
             Kind::Answered(said) => (answered(c, said), i),
             Kind::Tool { .. } => {
@@ -330,16 +330,30 @@ pub fn answered(c: &Colors, said: &[Said]) -> El {
     bubble(c, col().w_full().gap(space::s3()).children(pairs))
 }
 
-/// What the agent wrote back: Markdown across the width, in the body face.
-pub fn reply(c: &Colors, md: &str) -> El {
+/// What the agent wrote back: Markdown across the width, in the body face. A link opens in the
+/// browser.
+pub fn reply<S: 'static>(c: &Colors, md: &str) -> El {
+    col().w_full().child(opens_links::<S>(Markdown::new(md.to_owned())).selectable(true).wrap_anywhere(true).render(&style(c)))
+}
+
+/// Markdown as a reply draws it, with links styled but not pressable: for a view that has no
+/// app state to hand a press to.
+pub(crate) fn prose(c: &Colors, md: &str) -> El {
     col().w_full().child(Markdown::new(md.to_owned()).selectable(true).wrap_anywhere(true).render(&style(c)))
 }
 
+/// Markdown whose links open in the browser when pressed.
+pub fn opens_links<S: 'static>(md: Markdown) -> Markdown {
+    md.on_link_tx(|_: &mut S, url: &str, tx: &mut Tx| {
+        let _ = tx.open_url(url);
+    })
+}
+
 /// A reply with what a search looks for marked on the `found` ground.
-pub fn reply_found(c: &Colors, md: &str, query: &str) -> El {
+pub fn reply_found<S: 'static>(c: &Colors, md: &str, query: &str) -> El {
     let marks = rune_kit::markdown::find(md, query, Case::Insensitive);
     let style = style(c).highlight_bg(c.found).highlight_fg(Some(c.text));
-    col().w_full().child(Markdown::new(md.to_owned()).highlights(marks).selectable(true).wrap_anywhere(true).render(&style))
+    col().w_full().child(opens_links::<S>(Markdown::new(md.to_owned())).highlights(marks).selectable(true).wrap_anywhere(true).render(&style))
 }
 
 /// Plain words with every match of `query` on the `found` ground, ignoring case.

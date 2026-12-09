@@ -372,7 +372,7 @@ pub const PERMISSION: Story = Story {
                     .answer(answer("deny", "Deny", "3", Kind::Secondary))
             }
             "Plan" => Permission::new("story/permission", &rune_kit::glyphs::FILE_TEXT, "Retry uploads with backoff", "Plan")
-                .body(crate::views::chat::reply(&c, "1. Wrap `Uploader::send` in a loop that doubles the wait.\n2. Retry only timeouts and 5xx answers.\n3. Add a test that fakes two timeouts."))
+                .body(crate::views::chat::prose(&c, "1. Wrap `Uploader::send` in a loop that doubles the wait.\n2. Retry only timeouts and 5xx answers.\n3. Add a test that fakes two timeouts."))
                 .answer(answer("allow", "Start on it", "1", Kind::Primary))
                 .answer(answer("always", "Start, and accept every edit", "2", Kind::Secondary))
                 .answer(answer("deny", "Keep planning", "3", Kind::Secondary)),
