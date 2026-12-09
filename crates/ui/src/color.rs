@@ -54,10 +54,11 @@ pub enum Group {
     Controls,
     Overlays,
     Categories,
+    Terminal,
 }
 
 impl Group {
-    pub const ALL: [Group; 8] = [Group::Surfaces, Group::Text, Group::Lines, Group::States, Group::Accent, Group::Controls, Group::Overlays, Group::Categories];
+    pub const ALL: [Group; 9] = [Group::Surfaces, Group::Text, Group::Lines, Group::States, Group::Accent, Group::Controls, Group::Overlays, Group::Categories, Group::Terminal];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -69,6 +70,7 @@ impl Group {
             Group::Controls => "Controls",
             Group::Overlays => "Overlays",
             Group::Categories => "Categories",
+            Group::Terminal => "Terminal",
         }
     }
 
@@ -82,6 +84,7 @@ impl Group {
             Group::Controls => "A control's track when off, and the thumb that slides on it.",
             Group::Overlays => "What dims the page under a dialog, and the shadow under raised things.",
             Group::Categories => "Six colours that tell things apart without ranking them: calendars, timeline blocks, people. Never for actions or state.",
+            Group::Terminal => "The sixteen colours a program names in a terminal, and the ground they sit on. Only a terminal wears them.",
         }
     }
 }
@@ -112,7 +115,7 @@ const fn ok(l: f32, c: f32, h: f32) -> Oklch {
 const WHITE: Oklch = ok(1.0, 0.0, 0.0);
 const BLACK: Oklch = ok(0.0, 0.0, 0.0);
 
-pub const TOKENS: [Token; 23] = [
+pub const TOKENS: [Token; 40] = [
     // Settled 2026-12-05 (dark): cool grey, chosen over neutral, near-black and black.
     t("background", Group::Surfaces, ok(0.185, 0.004, 265.0), ok(0.958, 0.004, 265.0)),
     // Settled 2026-12-05 (dark): the current step, chosen over flat, subtle and lifted.
@@ -153,10 +156,52 @@ pub const TOKENS: [Token; 23] = [
     t("teal", Group::Categories, ok(0.55, 0.075, 200.0), ok(0.50, 0.072, 200.0)),
     t("plum", Group::Categories, ok(0.61, 0.090, 318.0), ok(0.56, 0.105, 318.0)),
     t("rose", Group::Categories, ok(0.67, 0.085, 2.0), ok(0.62, 0.100, 2.0)),
+    // Proposed 2026-12-09: the web's terminal palette (Foundry's `term-*`), the same sRGB to the
+    // byte, dark then light. Its six hues are the web's code inks, each bright twin 30% toward the
+    // text. Black is the web's page and the ground a step under it, so black stays in sight on the
+    // dark terminal as it does on the web.
+    t("term-background", Group::Terminal, ok(0.1445, 0.0047, 263.8), ok(0.9923, 0.0025, 165.1)), // #090a0c, #fbfdfc
+    t("term-black", Group::Terminal, ok(0.1728, 0.0044, 264.5), ok(0.9766, 0.0034, 174.5)), // #0f1012, #f5f8f7
+    t("term-red", Group::Terminal, ok(0.7166, 0.0958, 6.2), ok(0.5384, 0.1269, 5.9)), // #d78a9a, #a94a63
+    t("term-green", Group::Terminal, ok(0.7536, 0.0726, 126.6), ok(0.5148, 0.0756, 128.9)), // #a3b886, #5a7040
+    t("term-yellow", Group::Terminal, ok(0.782, 0.0832, 72.7), ok(0.5281, 0.093, 70.6)), // #d9b07c, #8d6127
+    t("term-blue", Group::Terminal, ok(0.732, 0.074, 251.4), ok(0.5164, 0.0923, 250.5)), // #86acd6, #3c6b9b
+    t("term-magenta", Group::Terminal, ok(0.7511, 0.0809, 296.7), ok(0.5088, 0.118, 292.0)), // #b3a4dc, #6857a3
+    t("term-cyan", Group::Terminal, ok(0.7727, 0.0594, 178.1), ok(0.5189, 0.0651, 178.7)), // #8cc2b5, #3a7569
+    t("term-white", Group::Terminal, ok(0.8008, 0.0048, 258.3), ok(0.403, 0.0158, 208.7)), // #bcbec1, #3f4b4d
+    t("term-bright-black", Group::Terminal, ok(0.4375, 0.0042, 247.9), ok(0.7713, 0.0112, 189.7)), // #505254, #adb7b6
+    t("term-bright-red", Group::Terminal, ok(0.7856, 0.0661, 5.4), ok(0.4424, 0.0835, 4.9)), // #dfa8b3, #793e4d
+    t("term-bright-green", Group::Terminal, ok(0.8114, 0.0497, 128.0), ok(0.4256, 0.0527, 133.4)), // #b8c8a6, #435537
+    t("term-bright-yellow", Group::Terminal, ok(0.8302, 0.0562, 71.4), ok(0.436, 0.0615, 73.2)), // #dfc2a0, #664c29
+    t("term-bright-blue", Group::Terminal, ok(0.7949, 0.0531, 252.0), ok(0.4275, 0.0686, 248.4)), // #a4bfde, #2f5273
+    t("term-bright-magenta", Group::Terminal, ok(0.8097, 0.0579, 295.1), ok(0.4213, 0.0834, 288.6)), // #c3bae3, #4c4578
+    t("term-bright-cyan", Group::Terminal, ok(0.8245, 0.0422, 179.2), ok(0.4275, 0.0488, 181.9)), // #a9cfc6, #2e5851
+    t("term-bright-white", Group::Terminal, ok(0.9454, 0.0046, 258.3), ok(0.2177, 0.0149, 211.3)), // #ebedf0, #121c1e
 ];
 
 /// The category colours' names, in order: [`Colors::categories`] holds their values.
 pub const CATEGORIES: [&str; 6] = ["clay", "ochre", "moss", "teal", "plum", "rose"];
+
+/// The terminal's sixteen, in ANSI order (black, red, green, yellow, blue, magenta, cyan, white,
+/// then their bright forms): [`Colors::terminal`] holds their values.
+pub const TERMINAL: [&str; 16] = [
+    "term-black",
+    "term-red",
+    "term-green",
+    "term-yellow",
+    "term-blue",
+    "term-magenta",
+    "term-cyan",
+    "term-white",
+    "term-bright-black",
+    "term-bright-red",
+    "term-bright-green",
+    "term-bright-yellow",
+    "term-bright-blue",
+    "term-bright-magenta",
+    "term-bright-cyan",
+    "term-bright-white",
+];
 
 std::thread_local! {
     static TRIALS: std::cell::RefCell<Vec<(String, bool, Oklch)>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -203,6 +248,10 @@ pub struct Colors {
     pub shadow: Color,
     /// Clay, Ochre, Moss, Teal, Plum, Rose: see [`CATEGORIES`].
     pub categories: [Color; 6],
+    /// A terminal's ground.
+    pub term_background: Color,
+    /// A terminal's sixteen ANSI colours: see [`TERMINAL`].
+    pub terminal: [Color; 16],
 }
 
 impl Colors {
@@ -228,6 +277,8 @@ impl Colors {
             scrim: v("scrim"),
             shadow: v("shadow"),
             categories: CATEGORIES.map(v),
+            term_background: v("term-background"),
+            terminal: TERMINAL.map(v),
         }
     }
 }
@@ -252,5 +303,34 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), TOKENS.len(), "token names are unique");
+    }
+
+    #[test]
+    fn the_terminal_is_the_webs_to_the_byte() {
+        // Foundry's `term-*`: the ground, then ANSI order; dark, then light.
+        let web: [(&str, &str, &str); 17] = [
+            ("term-background", "#090a0c", "#fbfdfc"),
+            ("term-black", "#0f1012", "#f5f8f7"),
+            ("term-red", "#d78a9a", "#a94a63"),
+            ("term-green", "#a3b886", "#5a7040"),
+            ("term-yellow", "#d9b07c", "#8d6127"),
+            ("term-blue", "#86acd6", "#3c6b9b"),
+            ("term-magenta", "#b3a4dc", "#6857a3"),
+            ("term-cyan", "#8cc2b5", "#3a7569"),
+            ("term-white", "#bcbec1", "#3f4b4d"),
+            ("term-bright-black", "#505254", "#adb7b6"),
+            ("term-bright-red", "#dfa8b3", "#793e4d"),
+            ("term-bright-green", "#b8c8a6", "#435537"),
+            ("term-bright-yellow", "#dfc2a0", "#664c29"),
+            ("term-bright-blue", "#a4bfde", "#2f5273"),
+            ("term-bright-magenta", "#c3bae3", "#4c4578"),
+            ("term-bright-cyan", "#a9cfc6", "#2e5851"),
+            ("term-bright-white", "#ebedf0", "#121c1e"),
+        ];
+        for (id, dark, light) in web {
+            assert_eq!(token(id).dark.color().hex(), format!("{dark}ff"), "{id} dark");
+            assert_eq!(token(id).light.color().hex(), format!("{light}ff"), "{id} light");
+        }
+        assert_eq!(TERMINAL, std::array::from_fn(|i| web[i + 1].0));
     }
 }
