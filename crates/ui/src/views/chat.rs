@@ -573,10 +573,26 @@ fn corner<S: 'static>(c: &Colors, items: &[Item], turn: usize, on_action: &OnAct
     if held { pill } else { pill.group_opacity(0.0, 1.0) }
 }
 
+/// How prose marks its words, here and in a draft the composer inks (`draft`): strong and heading
+/// weights, and inline code's size against the body's and the ground it pads out.
+pub(crate) const STRONG: f32 = 670.0;
+pub(crate) const HEADING: f32 = 600.0;
+pub(crate) const CODE_SCALE: f32 = 0.9;
+pub(crate) const CODE_PAD: f32 = 3.5;
+
+/// A link's underline: the caret's ink, faint.
+pub(crate) fn link_underline(c: &Colors) -> rune::Color {
+    c.caret.alpha(0.4)
+}
+
 /// Replies in the Studio's body face and colours.
 fn style(c: &Colors) -> MarkdownStyle {
     MarkdownStyle::from_kit(&kit(c))
         .body_font(ty::body())
+        .strong_weight(STRONG)
+        .inline_code_font(CODE_SCALE, 400.0)
+        .inline_code_pad(CODE_PAD)
+        .link_underline(link_underline(c))
         .text(c.text)
         .muted(c.text_muted)
         .strong_color(c.text)
