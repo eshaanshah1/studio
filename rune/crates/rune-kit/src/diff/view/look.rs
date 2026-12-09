@@ -48,6 +48,8 @@ pub(super) struct Look {
     /// The stripes on an [`EmptySide::Hatched`] side.
     pub(super) hatch: Color,
     pub(super) diffstat: bool,
+    /// Whether the gutter holds line numbers.
+    pub(super) numbers: bool,
     /// Space between one file and the next, in the page's colour.
     pub(super) file_gap: f32,
     pub(super) page: Color,
@@ -66,6 +68,7 @@ pub(super) struct LookSpec {
     emphasis: Emphasis,
     empty_side: EmptySide,
     diffstat: bool,
+    no_numbers: bool,
     band: Option<Color>,
     empty: Option<Color>,
     strength: Option<(f32, f32)>,
@@ -218,6 +221,13 @@ impl<S: 'static> DiffView<S> {
         self.look.diffstat = on;
         self
     }
+
+    /// Line numbers in the gutter (on by default). Off suits a change whose numbers mean
+    /// nothing, such as an edit known only by its text: the gutter keeps its bar or signs.
+    pub fn line_numbers(mut self, on: bool) -> Self {
+        self.look.no_numbers = !on;
+        self
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -287,6 +297,7 @@ impl Look {
             empty_side: spec.empty_side,
             hatch: Color::TRANSPARENT,
             diffstat: spec.diffstat,
+            numbers: !spec.no_numbers,
             file_gap: spec.file_gap,
             page: c.page,
             card: spec.card,
@@ -300,7 +311,7 @@ impl Look {
         look.font.hash(&mut h);
         look.adv.to_bits().hash(&mut h);
         look.syntax.hash(&mut h);
-        (look.indicator, look.empty_side, look.diffstat, look.file_gap.to_bits(), look.card.map(f32::to_bits)).hash(&mut h);
+        (look.indicator, look.empty_side, look.diffstat, look.numbers, look.file_gap.to_bits(), look.card.map(f32::to_bits)).hash(&mut h);
         [look.page.r, look.page.g, look.page.b, look.page.a].map(f32::to_bits).hash(&mut h);
         crate::tokens::kit::hash_anim_pair(look.hover_motion, &mut h);
         look.version = h.finish();
@@ -352,8 +363,8 @@ impl Look {
     /// Where the 16 pt comment button sits in a line's gutter: centred on the first line.
     pub(super) fn plus_y(&self) -> f32 { ((self.line_h() - 16.0) / 2.0).max(0.0) }
 
-    /// One line-number column for numbers of `digits` digits.
+    /// One line-number column for numbers of `digits` digits; none without numbers.
     pub(super) fn number_w(&self, digits: u32) -> f32 {
-        (digits as f32 * self.adv + 16.0).ceil()
+        if self.numbers { (digits as f32 * self.adv + 16.0).ceil() } else { 0.0 }
     }
 }

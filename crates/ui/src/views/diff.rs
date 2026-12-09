@@ -51,7 +51,8 @@ pub fn diff<S: 'static>(s: &S, c: &Colors, key: &str, get: impl Fn(&S) -> &DiffS
 /// The diff in `get(s)` with nothing of its own around it: no card, no padding, no page fill,
 /// and no name in its file's row, which holds only the counts, quiet at its end. For a change
 /// shown inside something that already says which file it is (a card asking to make the edit).
-/// It fills the height it is given and scrolls.
+/// It has no line numbers, only the bar: such a change is known by its text, not where it
+/// sits. It fills the height it is given and scrolls.
 pub fn diff_bare<S: 'static>(s: &S, c: &Colors, key: &str, get: impl Fn(&S) -> &DiffState + Clone + 'static, get_mut: impl Fn(&mut S) -> &mut DiffState + 'static) -> El {
     let mut k = kit(c);
     let (added, removed) = classic(c);
@@ -66,6 +67,7 @@ pub fn diff_bare<S: 'static>(s: &S, c: &Colors, key: &str, get: impl Fn(&S) -> &
         .code_font(TextStyle { line_height: 20.0, ..ty::mono() })
         .empty_side(EmptySide::Hatched)
         .fold_row(FoldRow::LineInfo)
+        .line_numbers(false)
         .tint_strength(if c.dark { 0.22 } else { 0.16 }, if c.dark { 0.42 } else { 0.34 })
         .band_fill(c.surface)
         .empty_fill(c.surface)
