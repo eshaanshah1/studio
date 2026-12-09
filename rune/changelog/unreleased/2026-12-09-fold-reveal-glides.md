@@ -1,0 +1,1 @@
+- A fold opened in the same commit as a reveal aimed inside it glides whole, and the reveal follows only as much of its content as the fold shows so far, so the view rises with the fold's bottom edge instead of jumping to the off-screen part.
