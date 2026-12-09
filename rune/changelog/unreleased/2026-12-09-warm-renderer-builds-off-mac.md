@@ -1,0 +1,1 @@
+- Rune builds again for Android, Windows and Linux: handing a warmed renderer to another thread now lets go of the live web pages' holes, which it had stopped naming when `El::web` arrived.
