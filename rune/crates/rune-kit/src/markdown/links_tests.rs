@@ -342,3 +342,24 @@ fn link_targets_applies_without_handlers_and_skips_link_style_ring_and_justify_a
     let atom_texts: Vec<&str> = ats.iter().map(|rg| &resolved.text[rg.clone()]).collect();
     assert_eq!(atom_texts, ["allowed"]);
 }
+
+#[test]
+fn link_glyph_leads_only_the_links_it_names() {
+    static GLYPH: rune::Icon = rune::Icon::svg("test-glyph", r#"<svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg>"#);
+
+    fn view(glyph: &bool, _: &mut Cx<bool>) -> El {
+        let md = Markdown::new("[one](https://a.example/pr/1) [two](https://a.example/x)").on_link(|_: &mut bool, _| {});
+        let md = if *glyph { md.link_glyph(|url| url.contains("/pr/").then(|| rune::InlineIcon::glyph(&GLYPH).size(14.0).gap(4.0))) } else { md };
+        md.render(&MarkdownStyle::neutral(true))
+    }
+
+    let lefts = |glyph: bool| -> Vec<f32> {
+        let mut rt = Runtime::new(glyph, view, (480.0, 200.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.elements().into_iter().filter(|e| e.role == "link").map(|e| e.rect[0]).collect()
+    };
+    let (plain, led) = (lefts(false), lefts(true));
+    assert_eq!(plain.len(), 2);
+    assert!(led[0] > plain[0] + 10.0, "the named link moves past its glyph: {plain:?} -> {led:?}");
+    assert!(led[1] - led[0] < plain[1] - plain[0] + 1.0 && led[1] > plain[1] + 10.0, "the other link only moves along with it: {plain:?} -> {led:?}");
+}

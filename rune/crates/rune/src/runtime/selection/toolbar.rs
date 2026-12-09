@@ -104,15 +104,17 @@ impl RuntimeCore {
     /// (one click places it — or arms waiting for drag slop on an inline link — two select a word,
     /// three a paragraph, and Shift extends the current one into another text of its group).
     /// Anywhere else it clears the selection.
-    pub(in crate::runtime) fn selection_down(&mut self, target: Option<usize>, x: f32, y: f32) {
+    /// A double-click on a [`crate::El::whole`] range of text that [`crate::El::whole_copies`]
+    /// gives back its words, for the press to copy.
+    pub(in crate::runtime) fn selection_down(&mut self, target: Option<usize>, x: f32, y: f32) -> Option<String> {
         use super::selectable::{Unit, phase, virtual_selection::EndRef, with_trailing_space};
         let Some(i) = target.filter(|&i| self.is_selectable(i)) else {
             self.clear_text_selection();
             self.edit.selectable.presses.clear();
-            return;
+            return None;
         };
         let on_link = self.link_at(i, x, y).is_some();
-        let Some(at) = self.text_index_at(i, x, y) else { return };
+        let Some(at) = self.text_index_at(i, x, y) else { return None };
         let path = self.tree.nodes[i].path.clone();
         let content = self.content_of(i).to_owned();
         let now = self.now_clock();
@@ -132,6 +134,14 @@ impl RuntimeCore {
             _ => {
                 let unit = match clicks { 1 => Unit::Char, 2 => Unit::Word, _ => Unit::Paragraph };
                 let origin = self.unit_in(i, at, unit);
+                let whole = self.tree.nodes[i].text.as_ref().filter(|_| unit == Unit::Word).and_then(|t| {
+                    let hit = t.cold.wholes.contains(&(origin.0 as u32, origin.1 as u32));
+                    (hit && t.cold.whole_copies).then(|| content.get(origin.0..origin.1).unwrap_or_default().to_owned())
+                });
+                if whole.is_some() {
+                    self.select_step(phase::Event::Press { path, content, unit, origin });
+                    return whole;
+                }
                 let origin = if unit == Unit::Word && self.trailing_space_on_double_click_for(i) {
                     with_trailing_space(&content, origin)
                 } else {
@@ -140,6 +150,7 @@ impl RuntimeCore {
                 self.select_step(phase::Event::Press { path, content, unit, origin });
             }
         }
+        None
     }
 
     /// Primary press on a list item's non-selectable marker: single click arms a drag anchored at
@@ -186,14 +197,16 @@ impl RuntimeCore {
 
     /// The selection side of a primary press on `target` at (x, y): it starts or clears a
     /// selection, unless the press is on an [`El::keeps_text_selection`] element.
-    pub(in crate::runtime) fn press_selection(&mut self, target: Option<usize>, x: f32, y: f32) {
-        if target.is_some_and(|t| self.press_keeps_selection(t)) { return; }
+    /// Gives back the words to copy when the press took a [`crate::El::whole_copies`] range.
+    pub(in crate::runtime) fn press_selection(&mut self, target: Option<usize>, x: f32, y: f32) -> Option<String> {
+        if target.is_some_and(|t| self.press_keeps_selection(t)) { return None; }
         if let Some(i) = self.selectable_at(x, y) {
-            self.selection_down(Some(i), x, y);
+            self.selection_down(Some(i), x, y)
         } else if let Some(i) = self.marker_anchor_at(x, y) {
             self.selection_down_marker(i, x, y);
+            None
         } else {
-            self.selection_down(None, x, y);
+            self.selection_down(None, x, y)
         }
     }
 

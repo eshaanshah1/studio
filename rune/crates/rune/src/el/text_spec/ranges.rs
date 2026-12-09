@@ -324,6 +324,9 @@ impl TextSpec {
             for r in &mut cold.uncopied {
                 *r = map_range(r.0, r.1);
             }
+            for r in &mut cold.wholes {
+                *r = map_range(r.0, r.1);
+            }
             for r in &mut cold.rings {
                 (r.0, r.1) = map_range(r.0, r.1);
             }

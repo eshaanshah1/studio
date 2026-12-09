@@ -24,3 +24,5 @@ mod conceal_tests;
 mod replace_tests;
 #[cfg(test)]
 mod selection_extend_tests;
+#[cfg(test)]
+mod whole_tests;

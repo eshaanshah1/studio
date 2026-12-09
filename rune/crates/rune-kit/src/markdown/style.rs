@@ -100,6 +100,8 @@ pub struct MarkdownStyle {
     pub(super) math_scale: f32,
     /// The icon before a link to a web page: its size and gap (`None`: no icon).
     pub(super) link_icon: Option<[f32; 2]>,
+    /// A double-click on inline code copies it ([`MarkdownStyle::copy_code_on_double_click`]).
+    pub(super) code_copies: bool,
     pub(super) diff_add: Color,
     pub(super) diff_remove: Color,
     pub(super) diff_add_text: Color,
@@ -246,6 +248,7 @@ impl MarkdownStyle {
             table_fade: 24.0,
             math_scale: 2.0,
             link_icon: None,
+            code_copies: false,
             diff_add: tint(c.layer_01, c.success.icon, if k.dark { 0.11 } else { 0.14 }),
             diff_remove: tint(c.layer_01, c.danger.icon, if k.dark { 0.11 } else { 0.14 }),
             diff_add_text: c.text_base,

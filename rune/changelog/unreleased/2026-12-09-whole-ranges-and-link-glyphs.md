@@ -1,0 +1,3 @@
+- `El::whole(range)` marks bytes of selectable text that a double-click selects as one word (an inline code span, a name drawn as one thing), and `El::whole_copies(true)` copies them too, as a page that copies inline code on a double-click does.
+- `MarkdownStyle::copy_code_on_double_click(true)` does that for every inline code span.
+- `Markdown::link_glyph(f)` leads each link with the `InlineIcon` `f` returns for its destination (a pull request's state, say), before any `link_icons` look.

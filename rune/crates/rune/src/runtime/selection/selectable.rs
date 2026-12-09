@@ -338,6 +338,12 @@ impl RuntimeCore {
 
     /// The range of `unit` at byte `at` of node `i`'s text, a word without uncopied ends.
     pub(in crate::runtime) fn unit_in(&self, i: usize, at: usize, unit: Unit) -> (usize, usize) {
+        if unit == Unit::Word
+            && let Some(t) = &self.tree.nodes[i].text
+            && let Some(&(a, b)) = t.cold.wholes.iter().find(|&&(a, b)| (a as usize) <= at && at < b as usize)
+        {
+            return (a as usize, b as usize);
+        }
         let r = unit_at(self.content_of(i), at, unit);
         match (unit, &self.tree.nodes[i].text) {
             (Unit::Word, Some(t)) if !t.cold.uncopied.is_empty() => trim_uncopied(&t.cold.uncopied, r),
