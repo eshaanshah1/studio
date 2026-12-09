@@ -115,12 +115,14 @@ const fn ok(l: f32, c: f32, h: f32) -> Oklch {
 const WHITE: Oklch = ok(1.0, 0.0, 0.0);
 const BLACK: Oklch = ok(0.0, 0.0, 0.0);
 
-pub const TOKENS: [Token; 39] = [
+pub const TOKENS: [Token; 40] = [
     // Settled 2026-12-05 (dark): cool grey, chosen over neutral, near-black and black.
     t("background", Group::Surfaces, ok(0.185, 0.004, 265.0), ok(0.958, 0.004, 265.0)),
     // Settled 2026-12-05 (dark): the current step, chosen over flat, subtle and lifted.
     t("surface", Group::Surfaces, ok(0.232, 0.005, 265.0), WHITE),
     t("text", Group::Text, ok(0.955, 0.003, 265.0), ok(0.225, 0.006, 265.0)),
+    // A step back from text, about 10%: what is at rest but still read, such as a quiet row's name.
+    t("text-rest", Group::Text, ok(0.86, 0.004, 265.0), ok(0.32, 0.007, 265.0)),
     // Settled 2026-12-05 (dark): current, chosen over brighter, dimmer and dim.
     t("text-muted", Group::Text, ok(0.72, 0.008, 265.0), ok(0.5, 0.01, 265.0)),
     t("text-faint", Group::Text, ok(0.72, 0.008, 265.0).alpha(0.7), ok(0.5, 0.01, 265.0).alpha(0.7)),
@@ -229,6 +231,8 @@ pub struct Colors {
     pub background: Color,
     pub surface: Color,
     pub text: Color,
+    /// About 10% back from text: at rest, still read.
+    pub text_rest: Color,
     pub text_muted: Color,
     pub text_faint: Color,
     pub border: Color,
@@ -259,6 +263,7 @@ impl Colors {
             background: v("background"),
             surface: v("surface"),
             text: v("text"),
+            text_rest: v("text-rest"),
             text_muted: v("text-muted"),
             text_faint: v("text-faint"),
             border: v("border"),
