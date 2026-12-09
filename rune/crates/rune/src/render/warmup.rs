@@ -209,6 +209,7 @@ impl Renderer {
             first_frame_submitted,
             surfaces: _,
             surface_importer: _,
+            web: _,
             fade_stops: _,
             surfaces_building,
             pipeline,
