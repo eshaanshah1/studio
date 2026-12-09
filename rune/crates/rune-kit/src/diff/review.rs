@@ -238,30 +238,63 @@ fn moves(files: &[FileDiff], reviews: &mut [FileReview]) {
     // (file, run, slice of the run's lines, reason)
     let mut splits: Vec<(usize, usize, std::ops::Range<usize>, Reason)> = Vec::new();
     let mut used: HashMap<(usize, usize), Vec<std::ops::Range<usize>>> = HashMap::new();
-    for &(rf, ri) in &removed {
+    // Each trimmed line once, as a number: the search compares numbers, and an added run that
+    // shares no line with a removed one is passed over without a look.
+    let mut ids: HashMap<&str, u32> = HashMap::new();
+    let mut intern = |f: usize, r: &Run| -> Vec<u32> {
+        files[f].hunks[r.h as usize].lines[r.start as usize..r.end as usize]
+            .iter()
+            .map(|l| {
+                let n = ids.len() as u32;
+                *ids.entry(l.text.trim()).or_insert(n)
+            })
+            .collect()
+    };
+    let added_ids: Vec<Vec<u32>> = added.iter().map(|&(af, ai)| intern(af, &reviews[af].runs[ai])).collect();
+    let removed_ids: Vec<Vec<u32>> = removed.iter().map(|&(rf, ri)| intern(rf, &reviews[rf].runs[ri])).collect();
+    let mut holding: HashMap<u32, Vec<u32>> = HashMap::new();
+    for (k, a) in added_ids.iter().enumerate() {
+        for &id in a {
+            let at = holding.entry(id).or_default();
+            if at.last() != Some(&(k as u32)) {
+                at.push(k as u32);
+            }
+        }
+    }
+    let (mut shares, mut prev, mut cur, mut free) = (vec![false; added.len()], Vec::new(), Vec::new(), Vec::new());
+    for (&(rf, ri), r_ids) in removed.iter().zip(&removed_ids) {
         let r_lines = lines_of(rf, &reviews[rf].runs[ri]);
-        let r_trim: Vec<&str> = r_lines.iter().map(|l| l.trim()).collect();
+        shares.iter_mut().for_each(|x| *x = false);
+        for id in r_ids {
+            for &k in holding.get(id).into_iter().flatten() {
+                shares[k as usize] = true;
+            }
+        }
         // The longest block of lines both runs share, in any added run.
         let mut best: Option<(usize, usize, usize, usize, std::ops::Range<usize>)> = None;
-        for &(af, ai) in &added {
-            let a_lines = lines_of(af, &reviews[af].runs[ai]);
-            if r_lines.len() * a_lines.len() > MOVE_MAX_CELLS {
+        for (k, &(af, ai)) in added.iter().enumerate() {
+            let a_ids = &added_ids[k];
+            if !shares[k] || r_ids.len() * a_ids.len() > MOVE_MAX_CELLS || best.as_ref().is_some_and(|b| b.4.len() >= r_ids.len().min(a_ids.len())) {
                 continue;
             }
-            let free = |j: usize| !used.get(&(af, ai)).is_some_and(|u| u.iter().any(|u| u.contains(&j)));
-            let mut prev = vec![0usize; a_lines.len() + 1];
-            for i in 0..r_lines.len() {
-                let mut cur = vec![0usize; a_lines.len() + 1];
-                for j in 0..a_lines.len() {
-                    if free(j) && r_trim[i] == a_lines[j].trim() {
-                        cur[j + 1] = prev[j] + 1;
-                        let len = cur[j + 1];
-                        if best.as_ref().is_none_or(|b| len > b.4.len()) {
-                            best = Some((af, ai, i + 1 - len, j + 1 - len, 0..len));
-                        }
+            free.clear();
+            free.resize(a_ids.len(), true);
+            for u in used.get(&(af, ai)).into_iter().flatten() {
+                free[u.clone()].iter_mut().for_each(|x| *x = false);
+            }
+            prev.clear();
+            prev.resize(a_ids.len() + 1, 0usize);
+            cur.clear();
+            cur.resize(a_ids.len() + 1, 0usize);
+            for i in 0..r_ids.len() {
+                for j in 0..a_ids.len() {
+                    cur[j + 1] = if free[j] && r_ids[i] == a_ids[j] { prev[j] + 1 } else { 0 };
+                    let len = cur[j + 1];
+                    if len > 0 && best.as_ref().is_none_or(|b| len > b.4.len()) {
+                        best = Some((af, ai, i + 1 - len, j + 1 - len, 0..len));
                     }
                 }
-                prev = cur;
+                std::mem::swap(&mut prev, &mut cur);
             }
         }
         let Some((af, ai, r0, a0, span)) = best else { continue };
