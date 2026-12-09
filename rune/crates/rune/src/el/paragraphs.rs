@@ -129,6 +129,7 @@ fn paragraph(t: &TextSpec, k: usize, (a, b): (usize, usize), last: bool, e: &mut
         cold.links = t.cold.links.iter().filter_map(|l| clip(l.start, l.end).map(|(start, end)| Link { start, end, ..l.clone() })).collect();
         cold.helps = t.cold.helps.iter().filter_map(|h| clip(h.start, h.end).map(|(start, end)| crate::el::TextHelp { start, end, ..h.clone() })).collect();
         cold.uncopied = t.cold.uncopied.iter().filter_map(|&(s, e)| clip(s, e)).collect();
+        cold.wholes = t.cold.wholes.iter().filter(|&&(s, e)| a32 <= s && e <= b32).map(|&(s, e)| (s - a32, e - a32)).collect();
         cold.rings = t.cold.rings.iter().filter_map(|&(s, e, c, w)| clip(s, e).map(|(s, e)| (s, e, c, w))).collect();
         cold.strikes = t.cold.strikes.iter().filter_map(|&(s, e, c)| clip(s, e).map(|(s, e)| (s, e, c))).collect();
         cold.double_strikes = t.cold.double_strikes.iter().filter_map(|&(s, e, c)| clip(s, e).map(|(s, e)| (s, e, c))).collect();

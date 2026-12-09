@@ -657,7 +657,7 @@ impl RuntimeCore {
         if !target.is_some_and(|t| self.press_keeps_selection(t))
             && (self.selectable_at(x, y).is_some() || self.marker_anchor_at(x, y).is_some())
         {
-            self.press_selection(target, x, y);
+            let _ = self.press_selection(target, x, y);
         }
     }
 
@@ -673,7 +673,7 @@ impl RuntimeCore {
         if target.and_then(|t| self.textbox_input(t)).is_none() {
             self.edit.clear_input_click();
         }
-        self.press_selection(target, x, y);
+        let _ = self.press_selection(target, x, y);
         if target.is_some_and(|t| self.tree.nodes[t].handlers.on_drag.is_some() || self.tree.nodes[t].handlers.drag_out.is_some() || self.tree.nodes[t].handlers.app_drag.is_some()) {
             self.select_step(selectable::phase::Event::Release);
         }

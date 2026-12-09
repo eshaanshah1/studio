@@ -22,6 +22,9 @@ pub static GITHUB: Icon = Icon {
 /// What an app draws before an external link: the site's favicon, once it has it.
 pub(super) type FaviconWire = Rc<dyn Fn(&str) -> Option<Pixels>>;
 
+/// What an app draws before a link of its choosing, in place of anything else.
+pub(super) type GlyphWire = Rc<dyn Fn(&str) -> Option<InlineIcon>>;
+
 /// The host of an `http` or `https` URL, lowercased, without its user, port or path.
 pub(super) fn link_host(url: &str) -> Option<String> {
     let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")).or_else(|| {
@@ -43,6 +46,14 @@ impl MarkdownStyle {
         self.link_icon = Some([size.max(0.0), gap.max(0.0)]);
         self
     }
+
+    /// A double-click on inline code in selectable markdown copies the whole span as well as
+    /// selecting it, as a page that copies inline code on a double-click does. A double-click
+    /// selects the whole span either way. Off by default.
+    pub fn copy_code_on_double_click(mut self, on: bool) -> Self {
+        self.code_copies = on;
+        self
+    }
 }
 
 impl Markdown {
@@ -53,17 +64,33 @@ impl Markdown {
         self.link_favicon = Some(Rc::new(f));
         self
     }
+
+    /// What to draw before a link to `url`, chosen by the app: a pull request's state, say.
+    /// `Some` draws that icon (its own size and gap) whether or not [`MarkdownStyle::link_icons`]
+    /// is set; `None` leaves the link as it would be. Asked again each draw, so an icon that
+    /// changes (a state read later) redraws its block.
+    pub fn link_glyph(mut self, f: impl Fn(&str) -> Option<InlineIcon> + 'static) -> Self {
+        self.link_glyph = Some(Rc::new(f));
+        self
+    }
 }
 
 impl Renderer<'_> {
     /// `e`, the text of `inl`, with an icon before each of its links to a web page.
     pub(super) fn link_icons(&self, mut e: El, inl: &Inline) -> El {
-        let Some([size, gap]) = self.s.link_icon else { return e };
+        if self.s.link_icon.is_none() && self.link_glyph.is_none() {
+            return e;
+        }
         for (a, b, url) in &inl.links {
-            let Some(host) = link_host(url) else { continue };
             if inl.text.get(*a..*b).is_none_or(|t| t.trim().is_empty()) {
                 continue;
             }
+            if let Some(icon) = self.link_glyph.as_ref().and_then(|f| f(url)) {
+                e = e.inline_icon(*a, icon);
+                continue;
+            }
+            let Some([size, gap]) = self.s.link_icon else { continue };
+            let Some(host) = link_host(url) else { continue };
             let icon = match self.link_favicon.as_ref().filter(|_| host != "github.com").and_then(|f| f(url)) {
                 Some(pixels) => InlineIcon::image(pixels).radius(2.0),
                 None => InlineIcon::glyph(if host == "github.com" { &GITHUB } else { &GLOBE }).color(self.s.accent),

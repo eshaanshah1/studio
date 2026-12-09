@@ -324,7 +324,7 @@ fn compute_base(r: &Renderer<'_>) -> (u64, u64) {
         #[cfg(feature = "mermaid")]
         diagram_frame_key: _,
         code_frame: _, code_frame_key: _, diff_frame: _, code_wrap: _, code_wrap_key: _,
-        quote_frame: _, link_favicon: _, emoji: _, images: _, on_image: _, missing_image,
+        quote_frame: _, link_favicon: _, link_glyph: _, emoji: _, images: _, on_image: _, missing_image,
         trailing_last_line: _, justify, reveal_lines,
     } = *cfg;
     let mut h = PairHasher::new();
@@ -449,6 +449,9 @@ impl Renderer<'_> {
         }
         if let Some(ring) = &self.link_ring { ring(url).map(|(c, w)| (c, w.to_bits())).hash(h); }
         if let Some(help) = &self.link_help { help(url).hash(h); }
+        if let Some(glyph) = &self.link_glyph {
+            std::fmt::write(&mut HashFmt(h), format_args!("{:?}", glyph(url))).ok();
+        }
         if self.s.link_icon.is_some()
             && let Some(host) = super::link_icon::link_host(url)
             && host != "github.com"

@@ -293,6 +293,8 @@ impl Renderer<'_> {
         e = e.text_highlights(self.text_highlights_for(&inl.text, map));
         let e = self.select(self.wire_link_resolved(self.link_icons(e, inl), inl));
         if !self.selectable { return e; }
+        // A double-click takes inline code whole, as one word.
+        let e = inl.spans.iter().filter(|s| matches!(s.2, Style::Code)).fold(e, |e, s| e.whole(s.0..s.1)).whole_copies(self.s.code_copies);
         inl.spans.iter().filter(|s| matches!(s.2, Style::CodePad)).fold(e, |e, s| e.uncopied(s.0..s.1))
     }
 

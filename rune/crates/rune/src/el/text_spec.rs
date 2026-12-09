@@ -160,6 +160,10 @@ pub(crate) struct TextCold {
     pub(crate) selection_style: Option<crate::SelectionStyle>,
     /// See [`El::uncopied`](crate::El::uncopied): byte ranges of `content`, sorted.
     pub(crate) uncopied: Vec<(u32, u32)>,
+    /// See [`El::whole`](crate::El::whole): byte ranges of `content` a double-click takes whole, sorted.
+    pub(crate) wholes: Vec<(u32, u32)>,
+    /// See [`El::whole_copies`](crate::El::whole_copies).
+    pub(crate) whole_copies: bool,
     /// See [`El::copy_breaks`](crate::El::copy_breaks): newlines before and after it.
     pub(crate) copy_breaks: [u8; 2],
     /// See [`El::copy_prefix`](crate::El::copy_prefix).
@@ -265,6 +269,8 @@ impl Empty for TextCold {
         selection: crate::el::DEFAULT_SELECTION,
         selection_style: None,
         uncopied: Vec::new(),
+        wholes: Vec::new(),
+        whole_copies: false,
         copy_breaks: [1, 1],
         copy_prefix: None,
         rings: Vec::new(),

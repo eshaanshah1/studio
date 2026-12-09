@@ -417,6 +417,23 @@ impl El {
         }
         self
     }
+    /// Bytes of [`El::selectable`] text a double-click selects whole, as one word: an inline code
+    /// span, a name drawn as one thing.
+    pub fn whole(mut self, range: std::ops::Range<usize>) -> Self {
+        if let Some(t) = &mut self.text && range.start < range.end {
+            let at = t.cold.wholes.partition_point(|r| (r.0 as usize) < range.start);
+            t.cold.wholes.insert(at, (range.start as u32, range.end as u32));
+        }
+        self
+    }
+    /// A double-click on one of this text's [`El::whole`] ranges copies it too, as a browser
+    /// page that copies inline code on a double-click does.
+    pub fn whole_copies(mut self, on: bool) -> Self {
+        if let Some(t) = &mut self.text {
+            t.cold.whole_copies = on;
+        }
+        self
+    }
     /// How many newlines copying puts between this [`El::selectable`] text and the text copied
     /// before it, and the text after it, when a [`El::selection_group`] selection takes more than
     /// one: the larger of the two texts' asks, one by default. Two leaves a blank line, as a web

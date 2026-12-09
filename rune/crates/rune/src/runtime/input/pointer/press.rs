@@ -166,7 +166,11 @@ impl RuntimeCore {
         }
         self.playground_pointer_down(app, x);
         if !touch {
-            self.press_selection(target, x, y);
+            if let Some(words) = self.press_selection(target, x, y) {
+                let mut tx = self.transaction(app);
+                tx.copy(words);
+                self.latch_requests(app, &mut tx);
+            }
             // Inside a draggable row, dragging drags the row; clicks still select words and lines.
             if target.is_some_and(|t| self.tree.nodes[t].handlers.on_drag.is_some() || self.tree.nodes[t].handlers.drag_out.is_some() || self.tree.nodes[t].handlers.app_drag.is_some()) {
                 self.select_step(selectable::phase::Event::Release);

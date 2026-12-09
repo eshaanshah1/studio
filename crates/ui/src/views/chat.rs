@@ -6,9 +6,10 @@
 //! also carry its actions in a small float over its bubble's top corner, as the replies carry
 //! theirs in the row below.
 
+use std::ops::Range;
 use std::rc::Rc;
 
-use rune::{Cursor, El, Icon, Pixels, Span, SurfaceFit, Tx, col, el, rich, row, text};
+use rune::{Cursor, El, Icon, Link, Pixels, Span, SurfaceFit, Tx, col, el, rich, row, text};
 use rune_kit::{Case, Markdown, MarkdownStyle};
 
 use crate::color::Colors;
@@ -129,11 +130,14 @@ pub struct Turn {
     pub mark: Option<String>,
     /// What a search is looking for: its matches in the words drawn on the `found` ground.
     pub found: Option<String>,
+    /// In what the person wrote: byte ranges drawn as links, each with the id [`Links`] hears
+    /// when it is pressed.
+    pub links: Vec<(Range<usize>, String)>,
 }
 
 impl Turn {
     fn of(kind: Kind) -> Turn {
-        Turn { kind, above: Vec::new(), below: Vec::new(), corner: Vec::new(), dimmed: false, pictures: Vec::new(), mark: None, found: None }
+        Turn { kind, above: Vec::new(), below: Vec::new(), corner: Vec::new(), dimmed: false, pictures: Vec::new(), mark: None, found: None, links: Vec::new() }
     }
 
     pub fn user(s: impl Into<String>) -> Turn {
@@ -189,6 +193,12 @@ impl Turn {
     }
 
     /// Marks what a search is looking for wherever it is in the words, until it is let go.
+    /// Byte ranges of what the person wrote drawn as links, each pressed as its id.
+    pub fn links(mut self, links: Vec<(Range<usize>, String)>) -> Turn {
+        self.links = links;
+        self
+    }
+
     pub fn found(mut self, query: impl Into<String>) -> Turn {
         let q = query.into();
         self.found = (!q.trim().is_empty()).then_some(q);
@@ -202,9 +212,34 @@ type OnAction<S> = Rc<dyn Fn(&mut S, usize, &'static str, &mut Tx)>;
 /// How wide a bubble grows before its text wraps.
 const BUBBLE_MAX: f32 = 520.0;
 
+/// How an app links the words of a conversation: `dress` adds its own links to each reply (text
+/// links, glyphs, its own presses, over [`opens_links`]), and `press` hears a link pressed in
+/// what the person wrote ([`Turn::links`]).
+pub struct Links<S> {
+    dress: Rc<dyn Fn(Markdown) -> Markdown>,
+    press: Rc<dyn Fn(&mut S, &str, &mut Tx)>,
+}
+
+impl<S: 'static> Links<S> {
+    pub fn new(dress: impl Fn(Markdown) -> Markdown + 'static, press: impl Fn(&mut S, &str, &mut Tx) + 'static) -> Links<S> {
+        Links { dress: Rc::new(dress), press: Rc::new(press) }
+    }
+}
+
+impl<S> Clone for Links<S> {
+    fn clone(&self) -> Self {
+        Links { dress: self.dress.clone(), press: self.press.clone() }
+    }
+}
+
 /// The whole conversation, top to bottom. Tools used one after another share one block (and
 /// the first one's row above and the last one's row below). `on_action` hears the rows' actions.
 pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl Fn(&mut S, usize, &'static str, &mut Tx) + 'static) -> El {
+    chat_linked(c, key, turns, None, on_action)
+}
+
+/// [`chat`] with the app's [`Links`] in the replies and the bubbles.
+pub fn chat_linked<S: 'static>(c: &Colors, key: &str, turns: &[Turn], links: Option<&Links<S>>, on_action: impl Fn(&mut S, usize, &'static str, &mut Tx) + 'static) -> El {
     let on_action: OnAction<S> = Rc::new(on_action);
     let mut out = col().key(key.to_owned()).w_full().gap(space::s4());
     let mut i = 0;
@@ -213,11 +248,11 @@ pub fn chat<S: 'static>(c: &Colors, key: &str, turns: &[Turn], on_action: impl F
         let (body, end) = match &turns[i].kind {
             Kind::User(s) => match &turns[i].found {
                 Some(q) if turns[i].pictures.is_empty() => (bubble(c, found_text(c, s, q)), i),
-                _ => (sent_with(c, s, &turns[i].pictures, i, &on_action), i),
+                _ => (sent_with(c, s, &turns[i].links, links, &turns[i].pictures, i, &on_action), i),
             },
             Kind::Reply(md) => match &turns[i].found {
                 Some(q) => (reply_found::<S>(c, md, q), i),
-                None => (reply::<S>(c, md), i),
+                None => (dressed(c, md, links), i),
             },
             Kind::Answered(said) => (answered(c, said), i),
             Kind::Tool { .. } => {
@@ -258,7 +293,7 @@ const PICTURE: f32 = 112.0;
 pub const PICTURES: [&str; 8] = ["picture/0", "picture/1", "picture/2", "picture/3", "picture/4", "picture/5", "picture/6", "picture/7"];
 
 /// What the person wrote with its pictures, each a press `on_action` hears as [`PICTURES`].
-fn sent_with<S: 'static>(c: &Colors, s: &str, pictures: &[Pixels], turn: usize, on_action: &OnAction<S>) -> El {
+fn sent_with<S: 'static>(c: &Colors, s: &str, ranges: &[(Range<usize>, String)], links: Option<&Links<S>>, pictures: &[Pixels], turn: usize, on_action: &OnAction<S>) -> El {
     let shots = pictures.iter().enumerate().map(|(i, p)| {
         let shot = shot(c, i, p);
         match PICTURES.get(i) {
@@ -269,7 +304,11 @@ fn sent_with<S: 'static>(c: &Colors, s: &str, pictures: &[Pixels], turn: usize, 
             None => shot,
         }
     });
-    over(c, s, shots.collect())
+    let words = match links.filter(|_| !ranges.is_empty()) {
+        Some(l) => bubble(c, linked(c, s, ranges, l)),
+        None => user(c, s),
+    };
+    over(words, !s.trim().is_empty(), shots.collect())
 }
 
 fn shot(c: &Colors, i: usize, p: &Pixels) -> El {
@@ -282,18 +321,18 @@ pub fn user_with(c: &Colors, s: &str, pictures: &[Pixels]) -> El {
     if pictures.is_empty() {
         return user(c, s);
     }
-    over(c, s, pictures.iter().enumerate().map(|(i, p)| shot(c, i, p)).collect())
+    over(user(c, s), !s.trim().is_empty(), pictures.iter().enumerate().map(|(i, p)| shot(c, i, p)).collect())
 }
 
-/// The words with the pictures over them at the right; with no words, the pictures alone.
-fn over(c: &Colors, s: &str, shots: Vec<El>) -> El {
+/// The bubble with the pictures over it at the right; with no words, the pictures alone.
+fn over(words: El, said: bool, shots: Vec<El>) -> El {
     if shots.is_empty() {
-        return user(c, s);
+        return words;
     }
     let shots = row().key("pictures").gap(space::s1()).justify_end().children(shots);
     let mut out = col().w_full().items_end().gap(space::s1()).child(row().w_full().justify_end().child(shots));
-    if !s.trim().is_empty() {
-        out = out.child(user(c, s));
+    if said {
+        out = out.child(words);
     }
     out
 }
@@ -304,6 +343,19 @@ fn over(c: &Colors, s: &str, shots: Vec<El>) -> El {
 /// `overflow-wrap: anywhere`; so does every word the conversation draws.
 pub fn user(c: &Colors, s: &str) -> El {
     bubble(c, text(s.to_owned()).font(ty::body()).color(c.text).selectable(true).wrap_anywhere())
+}
+
+/// What the person wrote with `ranges` drawn as links in the replies' link colour, each pressed
+/// as its id.
+fn linked<S: 'static>(c: &Colors, s: &str, ranges: &[(Range<usize>, String)], links: &Links<S>) -> El {
+    let ok = |r: &Range<usize>| r.start < r.end && s.get(r.clone()).is_some();
+    let spans: Vec<Span> = ranges.iter().filter(|(r, _)| ok(r)).map(|(r, _)| Span { color: Some(c.caret), underline: Some(c.caret.alpha(0.4)), ..Span::new(r.start, r.end) }).collect();
+    let mut t = text(s.to_owned()).font(ty::body()).color(c.text).selectable(true).wrap_anywhere().spans(spans);
+    for (r, id) in ranges.iter().filter(|(r, _)| ok(r)) {
+        t = t.link(Link::new(r.clone(), id.clone()));
+    }
+    let press = links.press.clone();
+    t.on_link(move |st: &mut S, id: &str, tx: &mut Tx| press(st, id, tx))
 }
 
 /// The person's bubble around `inside`.
@@ -334,6 +386,12 @@ pub fn answered(c: &Colors, said: &[Said]) -> El {
 /// browser.
 pub fn reply<S: 'static>(c: &Colors, md: &str) -> El {
     col().w_full().child(opens_links::<S>(Markdown::new(md.to_owned())).selectable(true).wrap_anywhere(true).render(&style(c)))
+}
+
+/// A reply dressed with the app's links, or [`reply`] without them.
+fn dressed<S: 'static>(c: &Colors, md: &str, links: Option<&Links<S>>) -> El {
+    let Some(l) = links else { return reply::<S>(c, md) };
+    col().w_full().child((l.dress)(opens_links::<S>(Markdown::new(md.to_owned()))).selectable(true).wrap_anywhere(true).render(&style(c)))
 }
 
 /// Markdown as a reply draws it, with links styled but not pressable: for a view that has no
@@ -499,6 +557,7 @@ fn style(c: &Colors) -> MarkdownStyle {
         .code_block_font(ty::mono())
         .code_block_radius(radius::md())
         .rule(c.border)
+        .copy_code_on_double_click(true)
 }
 
 #[cfg(test)]

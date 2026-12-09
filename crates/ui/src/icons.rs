@@ -47,6 +47,9 @@ carbon!(LOCKED, "carbon-locked", r#"<path fill="currentColor" d="M24 14h-2V8a6 6
 carbon!(UNLOCKED, "carbon-unlocked", r#"<path fill="currentColor" d="M24 14H12V8a4 4 0 0 1 8 0h2a6 6 0 0 0-12 0v6H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V16a2 2 0 0 0-2-2m0 14H8V16h16Z"/>"#);
 carbon!(SUBTRACT, "carbon-subtract", r#"<path fill="currentColor" d="M8 15h16v2H8z"/>"#);
 carbon!(ADD, "carbon-add", r#"<path fill="currentColor" d="M17 15V8h-2v7H8v2h7v7h2v-7h7v-2z"/>"#);
+// Carbon's stop sign with a bar across it, for stopping something at work: the bare octagon
+// reads as a circle at 14px.
+carbon!(STOP, "studio-stop", r#"<path fill="currentColor" d="M20.586 29h-9.172A2 2 0 0 1 10 28.414L3.586 22A2 2 0 0 1 3 20.586v-9.172A2 2 0 0 1 3.586 10L10 3.586A2 2 0 0 1 11.414 3h9.172A2 2 0 0 1 22 3.586L28.414 10A2 2 0 0 1 29 11.414v9.172A2 2 0 0 1 28.414 22L22 28.414a2 2 0 0 1-1.414.586M11.414 5L5 11.414v9.172L11.414 27h9.172L27 20.586v-9.172L20.586 5zM10 15h12v2H10z"/>"#);
 carbon!(CLOSE, "carbon-close", r#"<path fill="currentColor" d="M17.414 16L24 9.414L22.586 8L16 14.586L9.414 8L8 9.414L14.586 16L8 22.586L9.414 24L16 17.414L22.586 24L24 22.586z"/>"#);
 carbon!(CHEVRON_DOWN, "carbon-chevron-down", r#"<path fill="currentColor" d="M16 22L6 12l1.4-1.4l8.6 8.6l8.6-8.6L26 12z"/>"#);
 
@@ -82,6 +85,10 @@ carbon!(COMMIT, "carbon-commit", r#"<path fill="currentColor" d="M30 15h-8.09a5.
 carbon!(MERGE, "carbon-merge", r#"<path fill="currentColor" d="M24 13c-1.858 0-3.41 1.28-3.858 3H14c-2.757 0-5-2.243-5-5V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4S4 3.794 4 6c0 1.858 1.28 3.41 3 3.858v12.284c-1.72.447-3 2-3 3.858c0 2.206 1.794 4 4 4s4-1.794 4-4c0-1.858-1.28-3.411-3-3.858V15.89A6.98 6.98 0 0 0 14 18h6.142c.447 1.72 2 3 3.858 3c2.206 0 4-1.794 4-4s-1.794-4-4-4M10 26c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .898 2 2M6 6c0-1.103.897-2 2-2s2 .897 2 2s-.897 2-2 2s-2-.897-2-2m18 13c-1.103 0-2-.897-2-2s.897-2 2-2s2 .898 2 2s-.897 2-2 2"/>"#);
 carbon!(FORK, "carbon-fork", r#"<path fill="currentColor" d="M20 6c0 1.858 1.28 3.41 3 3.858V15H9V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4S4 3.794 4 6c0 1.858 1.28 3.41 3 3.858V15c0 1.103.897 2 2 2h6v5.142c-1.72.447-3 2-3 3.858c0 2.206 1.794 4 4 4s4-1.794 4-4c0-1.858-1.28-3.41-3-3.858V17h6c1.103 0 2-.897 2-2V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4s-4 1.794-4 4M6 6c0-1.103.897-2 2-2s2 .897 2 2s-.897 2-2 2s-2-.897-2-2m12 20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .897 2 2m8-20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .897 2 2"/>"#);
 carbon!(PULL_REQUEST, "carbon-pull-request", r#"<path fill="currentColor" d="M25 22.142V9c0-2.206-1.794-4-4-4h-4.172l2.586-2.586L18 1l-5 5l5 5l1.414-1.414L16.828 7H21c1.103 0 2 .898 2 2v13.142c-1.72.447-3 2-3 3.858c0 2.206 1.794 4 4 4s4-1.794 4-4c0-1.858-1.28-3.41-3-3.858M24 28c-1.103 0-2-.897-2-2s.897-2 2-2s2 .898 2 2s-.897 2-2 2M4 6c0 1.858 1.28 3.41 3 3.858v12.284c-1.72.447-3 2-3 3.858c0 2.206 1.794 4 4 4s4-1.794 4-4c0-1.859-1.28-3.41-3-3.858V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4S4 3.794 4 6m6 20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .898 2 2m0-20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .897 2 2"/>"#);
+// A pull request still a draft: Carbon's pull request with its merge line dashed, as GitHub draws one.
+carbon!(PULL_REQUEST_DRAFT, "studio-pull-request-draft", r#"<path fill="currentColor" d="M4 6c0 1.858 1.28 3.41 3 3.858v12.284c-1.72.447-3 2-3 3.858c0 2.206 1.794 4 4 4s4-1.794 4-4c0-1.859-1.28-3.41-3-3.858V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4S4 3.794 4 6m6 20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .898 2 2m0-20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .897 2 2M24 22c-2.206 0-4 1.794-4 4s1.794 4 4 4s4-1.794 4-4s-1.794-4-4-4m0 6c-1.103 0-2-.897-2-2s.897-2 2-2s2 .898 2 2s-.897 2-2 2M23 15h2v4h-2zm0-7h2v4h-2z"/>"#);
+// A pull request closed unmerged: Carbon's pull request with a cross where its merge line went, as GitHub draws one.
+carbon!(PULL_REQUEST_CLOSED, "studio-pull-request-closed", r#"<path fill="currentColor" d="M4 6c0 1.858 1.28 3.41 3 3.858v12.284c-1.72.447-3 2-3 3.858c0 2.206 1.794 4 4 4s4-1.794 4-4c0-1.859-1.28-3.41-3-3.858V9.858c1.72-.447 3-2 3-3.858c0-2.206-1.794-4-4-4S4 3.794 4 6m6 20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .898 2 2m0-20c0 1.103-.897 2-2 2s-2-.897-2-2s.897-2 2-2s2 .897 2 2M24 22c-2.206 0-4 1.794-4 4s1.794 4 4 4s4-1.794 4-4s-1.794-4-4-4m0 6c-1.103 0-2-.897-2-2s.897-2 2-2s2 .898 2 2s-.897 2-2 2M23 13h2v9h-2zM21.4 2L20 3.4L22.6 6L20 8.6L21.4 10L24 7.4L26.6 10L28 8.6L25.4 6L28 3.4L26.6 2L24 4.6z"/>"#);
 carbon!(COMPARE, "carbon-compare", r#"<path fill="currentColor" d="M28 6H18V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h10v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2M4 15h6.17l-2.58 2.59L9 19l5-5l-5-5l-1.41 1.41L10.17 13H4V4h12v20H4Zm12 13v-2a2 2 0 0 0 2-2V8h10v9h-6.17l2.58-2.59L23 13l-5 5l5 5l1.41-1.41L21.83 19H28v9Z"/>"#);
 carbon!(FILE_DIFF, "carbon-file-diff", r#"<path fill="currentColor" d="M29 30h-8v-2h8zm-11 0H8c-1.103 0-2-.897-2-2V4c0-1.103.897-2 2-2h10a1 1 0 0 1 .707.293l7 7A1 1 0 0 1 26 10v6h-2v-4h-6c-1.103 0-2-.897-2-2V4H8v24h10zm0-25.586V10h5.586zM26 26h-2v-3h-3v-2h3v-3h2v3h3v2h-3z"/>"#);
 carbon!(GIT_REPO, "carbon-git-repo", r#"<path fill="currentColor" d="M27 2H8C5.79 2 4 3.79 4 6v17c0 2.21 1.79 4 4 4h1v-2H8c-1.1 0-2-.9-2-2s.9-2 2-2h18v4h-8v2h9c.55 0 1-.45 1-1V3c0-.55-.45-1-1-1m-1 17H8c-.73 0-1.41.2-2 .54V6c0-1.1.9-2 2-2h18zm-15 4h5v7l-2.5-2l-2.5 2z"/>"#);
@@ -137,7 +144,7 @@ carbon!(BROOM, "carbon-clean", r#"<path fill="currentColor" d="M26 20h-6v-2h6zm4
 // and stroke, for putting something off.
 carbon!(SNOOZE, "foundry-snooze", r#"<path fill="currentColor" d="M13 31a12 12 0 1 1 12-12a12 12 0 0 1-12 12m0-22a10 10 0 1 0 10 10a10 10 0 0 0-10-10"/><path fill="currentColor" d="M12 12h2v6.6l4.2 4.2l-1.4 1.4L12 19.4z"/><path fill="currentColor" d="M18 3h5v2l-2.6 2H23v2h-5V7l2.6-2H18z"/><path fill="currentColor" d="M25 0h7v2.2l-4.2 3.6H32V8h-7V5.8l4.2-3.6H25z"/>"#);
 /// Every icon, by name, for the Studio.
-pub static ALL: [(&str, &Icon); 74] = [
+pub static ALL: [(&str, &Icon); 75] = [
     ("home", &HOME),
     ("layers", &LAYERS),
     ("cube", &CUBE),
@@ -155,6 +162,7 @@ pub static ALL: [(&str, &Icon); 74] = [
     ("unlocked", &UNLOCKED),
     ("subtract", &SUBTRACT),
     ("add", &ADD),
+    ("stop", &STOP),
     ("close", &CLOSE),
     ("chevron-down", &CHEVRON_DOWN),
     ("screen", &SCREEN),
@@ -215,12 +223,14 @@ pub static ALL: [(&str, &Icon); 74] = [
 ];
 
 /// The source-control icons, by name, for the Studio.
-pub static GIT: [(&str, &Icon); 18] = [
+pub static GIT: [(&str, &Icon); 20] = [
     ("branch", &BRANCH),
     ("commit", &COMMIT),
     ("merge", &MERGE),
     ("fork", &FORK),
     ("pull-request", &PULL_REQUEST),
+    ("pull-request-draft", &PULL_REQUEST_DRAFT),
+    ("pull-request-closed", &PULL_REQUEST_CLOSED),
     ("compare", &COMPARE),
     ("file-diff", &FILE_DIFF),
     ("git-repo", &GIT_REPO),
