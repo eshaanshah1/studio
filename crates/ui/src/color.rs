@@ -84,7 +84,7 @@ impl Group {
             Group::Controls => "A control's track when off, and the thumb that slides on it.",
             Group::Overlays => "What dims the page under a dialog, and the shadow under raised things.",
             Group::Categories => "Six colours that tell things apart without ranking them: calendars, timeline blocks, people. Never for actions or state.",
-            Group::Terminal => "The sixteen colours a program names in a terminal, and the ground they sit on. Only a terminal wears them.",
+            Group::Terminal => "The sixteen colours a program names in a terminal. Only a terminal wears them.",
         }
     }
 }
@@ -115,7 +115,7 @@ const fn ok(l: f32, c: f32, h: f32) -> Oklch {
 const WHITE: Oklch = ok(1.0, 0.0, 0.0);
 const BLACK: Oklch = ok(0.0, 0.0, 0.0);
 
-pub const TOKENS: [Token; 40] = [
+pub const TOKENS: [Token; 39] = [
     // Settled 2026-12-05 (dark): cool grey, chosen over neutral, near-black and black.
     t("background", Group::Surfaces, ok(0.185, 0.004, 265.0), ok(0.958, 0.004, 265.0)),
     // Settled 2026-12-05 (dark): the current step, chosen over flat, subtle and lifted.
@@ -158,9 +158,8 @@ pub const TOKENS: [Token; 40] = [
     t("rose", Group::Categories, ok(0.67, 0.085, 2.0), ok(0.62, 0.100, 2.0)),
     // Proposed 2026-12-09: the web's terminal palette (Foundry's `term-*`), the same sRGB to the
     // byte, dark then light. Its six hues are the web's code inks, each bright twin 30% toward the
-    // text. Black is the web's page and the ground a step under it, so black stays in sight on the
-    // dark terminal as it does on the web.
-    t("term-background", Group::Terminal, ok(0.1445, 0.0047, 263.8), ok(0.9923, 0.0025, 165.1)), // #090a0c, #fbfdfc
+    // text; black is near the page and white near the text. A terminal draws on its pane's own
+    // ground and keeps text a readable distance from it, so black that sits on the page still reads.
     t("term-black", Group::Terminal, ok(0.1728, 0.0044, 264.5), ok(0.9766, 0.0034, 174.5)), // #0f1012, #f5f8f7
     t("term-red", Group::Terminal, ok(0.7166, 0.0958, 6.2), ok(0.5384, 0.1269, 5.9)), // #d78a9a, #a94a63
     t("term-green", Group::Terminal, ok(0.7536, 0.0726, 126.6), ok(0.5148, 0.0756, 128.9)), // #a3b886, #5a7040
@@ -248,8 +247,6 @@ pub struct Colors {
     pub shadow: Color,
     /// Clay, Ochre, Moss, Teal, Plum, Rose: see [`CATEGORIES`].
     pub categories: [Color; 6],
-    /// A terminal's ground.
-    pub term_background: Color,
     /// A terminal's sixteen ANSI colours: see [`TERMINAL`].
     pub terminal: [Color; 16],
 }
@@ -277,7 +274,6 @@ impl Colors {
             scrim: v("scrim"),
             shadow: v("shadow"),
             categories: CATEGORIES.map(v),
-            term_background: v("term-background"),
             terminal: TERMINAL.map(v),
         }
     }
@@ -307,9 +303,8 @@ mod tests {
 
     #[test]
     fn the_terminal_is_the_webs_to_the_byte() {
-        // Foundry's `term-*`: the ground, then ANSI order; dark, then light.
-        let web: [(&str, &str, &str); 17] = [
-            ("term-background", "#090a0c", "#fbfdfc"),
+        // Foundry's `term-*`, in ANSI order; dark, then light.
+        let web: [(&str, &str, &str); 16] = [
             ("term-black", "#0f1012", "#f5f8f7"),
             ("term-red", "#d78a9a", "#a94a63"),
             ("term-green", "#a3b886", "#5a7040"),
@@ -331,6 +326,6 @@ mod tests {
             assert_eq!(token(id).dark.color().hex(), format!("{dark}ff"), "{id} dark");
             assert_eq!(token(id).light.color().hex(), format!("{light}ff"), "{id} light");
         }
-        assert_eq!(TERMINAL, std::array::from_fn(|i| web[i + 1].0));
+        assert_eq!(TERMINAL, web.map(|w| w.0));
     }
 }
