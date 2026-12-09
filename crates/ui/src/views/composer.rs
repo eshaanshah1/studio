@@ -9,7 +9,7 @@
 
 use std::rc::Rc;
 
-use rune::{Cursor, El, TextEdit, Tx, auto_grow, col, edit_access, el, row, text, text_input};
+use rune::{Cursor, El, LoopSpec, Span, TextEdit, Tx, auto_grow, col, edit_access, el, row, text, text_input};
 
 use crate::color::Colors;
 use crate::{icons, radius, space, text as ty};
@@ -30,11 +30,12 @@ pub struct Composer {
     ready: bool,
     field: Option<Box<dyn FnOnce(El) -> El>>,
     send: Option<Box<dyn FnOnce(El) -> El>>,
+    command: Option<String>,
 }
 
 impl Composer {
     pub fn new(key: impl Into<String>) -> Composer {
-        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), attachments: Vec::new(), dock: None, note: None, busy: false, ready: false, field: None, send: None }
+        Composer { key: key.into(), placeholder: String::new(), tools: Vec::new(), attachments: Vec::new(), dock: None, note: None, busy: false, ready: false, field: None, send: None, command: None }
     }
 
     /// Shown while the field is empty, and its name for assistive tech.
@@ -90,6 +91,14 @@ impl Composer {
         self
     }
 
+    /// The message opens with `word`, a command the app knows, finished (a space after it): the
+    /// field inks it as a link, and one band of light crosses it the moment it becomes one, then
+    /// it is still. A new word sweeps again; the same one, kept, does not.
+    pub fn command(mut self, word: Option<String>) -> Self {
+        self.command = word;
+        self
+    }
+
     /// While the agent works, Send becomes Stop.
     pub fn busy(mut self, on: bool) -> Self {
         self.busy = on;
@@ -132,6 +141,10 @@ impl Composer {
             .caret(c.caret, c.accent.alpha(0.4))
             .on_edit(edit_access(move |s: &mut S| edits(s)))
             .on_submit(move |s: &mut S, tx: &mut Tx| on_return(s, tx));
+        let field = match &self.command {
+            Some(w) if edit.text.starts_with(w.as_str()) => field.decorations(vec![Span::new(0, w.len()).color(c.caret)]),
+            _ => field,
+        };
         let field = match self.field.take() {
             Some(f) => f(field),
             None => field,
@@ -179,7 +192,7 @@ impl Composer {
             .pl(space::s3())
             .pr(space::s1_5())
             .py(space::s1_5())
-            .child(col().key("grow").grow(1.0).min_w(0.0).py(space::s1()).child(auto_grow(field, 1, MAX_LINES)))
+            .child(col().key("grow").grow(1.0).min_w(0.0).py(space::s1()).child(auto_grow(field, 1, MAX_LINES)).children(self.command.as_deref().filter(|w| edit.text.starts_with(w)).map(|w| shine(c, w))))
             .child(button);
         // What goes with the message sits above its words, and the surface grows to hold it.
         let mut top = col().key("top").w_full().fill(c.surface).corners(if bare { [r - 1.0; 4] } else { [r - 1.0, r - 1.0, 0.0, 0.0] });
@@ -221,6 +234,25 @@ impl Composer {
 }
 
 /// A tool in the strip: an icon, named for assistive tech and in its hover help.
+/// How long the band takes to cross a command, as the web's `command-shine`.
+const SHINE: f64 = 0.8;
+
+/// One band of light across `word` at the start of the field: a window two fifths its width,
+/// soft at both sides, sliding right over a copy of the word in full ink that slides left by as
+/// much, which holds the copy still on the page. Transforms only, and it lays nothing out.
+fn shine(c: &Colors, word: &str) -> El {
+    let w = rune::text::advance(word, ty::body());
+    let band = w * 0.4;
+    let copy = text(word.to_owned()).font(ty::body()).color(c.text).single_line().w(w).looping(LoopSpec::slide(SHINE, [0.4, 0.0], [-1.0, 0.0])).loop_times(1);
+    el().key(format!("shine/{word}"))
+        .absolute(0.0, space::s1())
+        .size(band, ty::body().line_px())
+        .clip_fade_linear(band / 2.0, 0.0, band / 2.0, 0.0)
+        .looping(LoopSpec::slide(SHINE, [-1.0, 0.0], [2.5, 0.0]))
+        .loop_times(1)
+        .child(copy)
+}
+
 pub fn tool(c: &Colors, key: &str, icon: &'static rune::Icon, label: &str) -> El {
     row()
         .key(key.to_owned())
