@@ -9,7 +9,7 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use rune::{Cursor, El, Icon, Link, Pixels, Span, SurfaceFit, Tx, col, el, rich, row, text};
+use rune::{Align, Cursor, El, Icon, Link, Pixels, Span, SurfaceFit, Tx, col, el, rich, row, text};
 use rune_kit::{Case, Markdown, MarkdownStyle};
 
 use crate::color::Colors;
@@ -311,8 +311,15 @@ fn sent_with<S: 'static>(c: &Colors, s: &str, ranges: &[(Range<usize>, String)],
     over(words, !s.trim().is_empty(), shots.collect())
 }
 
+/// Longer than this to one side, a picture's middle is rarely what it shows (a strip of a
+/// screen, a scrolled page), so its square keeps its start instead: its top, or its left.
+const LONG: f32 = 2.0;
+
 fn shot(c: &Colors, i: usize, p: &Pixels) -> El {
-    el().key(format!("p{i}")).size(PICTURE, PICTURE).radius(radius::lg()).clip_rounded(radius::lg()).border(1.0, c.border).pixels_fit(p, SurfaceFit::Fill)
+    let (w, h) = p.size();
+    let (w, h) = (w.max(1) as f32, h.max(1) as f32);
+    let shot = el().key(format!("p{i}")).size(PICTURE, PICTURE).radius(radius::lg()).clip_rounded(radius::lg()).border(1.0, c.border).pixels_fit(p, SurfaceFit::Fill);
+    if w.max(h) / w.min(h) >= LONG { shot.surface_anchor(Align::Start, Align::Start) } else { shot }
 }
 
 /// What the person wrote, with the pictures they sent over it at the right, side by side; with
