@@ -132,8 +132,12 @@ carbon!(KEY, "carbon-password", r#"<path fill="currentColor" d="M21 2a8.998 8.99
 carbon!(PHONE, "carbon-mobile", r#"<path fill="currentColor" d="M22 4H10a2 2 0 0 0-2 2v22a2 2 0 0 0 2 2h12a2.003 2.003 0 0 0 2-2V6a2 2 0 0 0-2-2m0 2v2H10V6ZM10 28V10h12v18Z"/>"#);
 carbon!(VIEW, "carbon-view", r#"<path fill="currentColor" d="M30.94 15.66A16.69 16.69 0 0 0 16 5A16.69 16.69 0 0 0 1.06 15.66a1 1 0 0 0 0 .68A16.69 16.69 0 0 0 16 27a16.69 16.69 0 0 0 14.94-10.66a1 1 0 0 0 0-.68M16 25c-5.3 0-10.9-3.93-12.93-9C5.1 10.93 10.7 7 16 7s10.9 3.93 12.93 9C26.9 21.07 21.3 25 16 25"/><path fill="currentColor" d="M16 10a6 6 0 1 0 6 6a6 6 0 0 0-6-6m0 10a4 4 0 1 1 4-4a4 4 0 0 1-4 4"/>"#);
 
+carbon!(BROOM, "carbon-clean", r#"<path fill="currentColor" d="M26 20h-6v-2h6zm4 8h-6v-2h6zm-2-4h-6v-2h6z"/><path fill="currentColor" d="M17.003 20a4.9 4.9 0 0 0-2.404-4.173L22 3l-1.73-1l-7.577 13.126a5.7 5.7 0 0 0-5.243 1.503C3.706 20.24 3.996 28.682 4.01 29.04a1 1 0 0 0 1 .96h14.991a1 1 0 0 0 .6-1.8c-3.54-2.656-3.598-8.146-3.598-8.2m-5.073-3.003A3.11 3.11 0 0 1 15.004 20c0 .038.002.208.017.469l-5.9-2.624a3.8 3.8 0 0 1 2.809-.848M15.45 28A5.2 5.2 0 0 1 14 25h-2a6.5 6.5 0 0 0 .968 3h-2.223A16.6 16.6 0 0 1 10 24H8a17.3 17.3 0 0 0 .665 4H6c.031-1.836.29-5.892 1.803-8.553l7.533 3.35A13 13 0 0 0 17.596 28Z"/>"#);
+// Not Carbon's: its clock, drawn smaller and lower, with two z's rising off it, on Carbon's grid
+// and stroke, for putting something off.
+carbon!(SNOOZE, "foundry-snooze", r#"<path fill="currentColor" d="M13 31a12 12 0 1 1 12-12a12 12 0 0 1-12 12m0-22a10 10 0 1 0 10 10a10 10 0 0 0-10-10"/><path fill="currentColor" d="M12 12h2v6.6l4.2 4.2l-1.4 1.4L12 19.4z"/><path fill="currentColor" d="M18 3h5v2l-2.6 2H23v2h-5V7l2.6-2H18z"/><path fill="currentColor" d="M25 0h7v2.2l-4.2 3.6H32V8h-7V5.8l4.2-3.6H25z"/>"#);
 /// Every icon, by name, for the Studio.
-pub static ALL: [(&str, &Icon); 72] = [
+pub static ALL: [(&str, &Icon); 74] = [
     ("home", &HOME),
     ("layers", &LAYERS),
     ("cube", &CUBE),
@@ -161,6 +165,8 @@ pub static ALL: [(&str, &Icon); 72] = [
     ("location", &LOCATION),
     ("settings", &SETTINGS),
     ("time", &TIME),
+    ("snooze", &SNOOZE),
+    ("broom", &BROOM),
     ("user", &USER),
     ("user-multiple", &USERS),
     ("more", &MORE),
