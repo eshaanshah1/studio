@@ -6,8 +6,17 @@ use rune::TextStyle;
 /// The typefaces: IBM Plex Sans for everything and IBM Plex Mono for code and values (both under
 /// the SIL Open Font License, `fonts/OFL.txt`). Apps pass these to Rune's `AppSpec`.
 pub const FAMILIES: (&str, &str) = ("IBM Plex Sans", "IBM Plex Mono");
-/// The font files `FAMILIES` names, bundled so every app gets them.
-pub const FONTS: &[&[u8]] = &[include_bytes!("../fonts/IBMPlexSans.ttf"), include_bytes!("../fonts/IBMPlexMono-Regular.ttf")];
+/// The font files `FAMILIES` names, bundled so every app gets them. Mono has two cuts, Regular
+/// (400) and Bold (700, from IBM's `@ibm/plex-mono@2.5.0`), so mono asked for at 600 or more
+/// draws in Bold and under that in Regular.
+pub const FONTS: &[&[u8]] = &[
+    include_bytes!("../fonts/IBMPlexSans.ttf"),
+    include_bytes!("../fonts/IBMPlexMono-Regular.ttf"),
+    include_bytes!("../fonts/IBMPlexMono-Bold.ttf"),
+];
+
+/// Mono's bold weight: the Bold cut's own, for a terminal's bold cells.
+pub const MONO_BOLD: f32 = 700.0;
 
 /// Captions, labels, meta. Settled 2026-12-05: 12, two steps under Body.
 pub const SMALL: TextStyle = TextStyle::new(12.0, 400.0).lh(16.0);

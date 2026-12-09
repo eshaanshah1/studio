@@ -47,6 +47,14 @@ type SetOpen = Rc<dyn Fn(&mut AnyState, bool)>;
 type HoverFn = Rc<dyn Fn(&mut AnyState, bool, &mut Tx)>;
 type KeyFn = Rc<dyn Fn(&mut AnyState, &KeyEvent, &mut Tx) -> bool>;
 type Bind<F> = Rc<dyn Fn(El, F) -> El>;
+/// An item's pick with the app's state type erased, and the binder that hangs a key handler
+/// typed to that state on the menu's surface, so a [`Menu::numbered`] menu's digits can run it.
+#[derive(Clone)]
+pub(super) struct Pick {
+    pub(super) run: Rc<dyn Fn(&mut AnyState, &mut Tx)>,
+    pub(super) bind: Bind<KeyFn>,
+}
+
 /// Closers of every controlled submenu open in a menu, its nested submenus' included.
 type Closers = Rc<[SetOpen]>;
 /// An item's select handler, attached once the menu knows which submenus to close with it.
@@ -97,6 +105,53 @@ impl SubToggle {
             key: Rc::new(|e: El, h: KeyFn| e.on_key(move |s: &mut S, ev: &KeyEvent, tx: &mut Tx| h(s as &mut AnyState, ev, tx))),
         }
     }
+}
+
+/// The digit 1–9 `ev` is, pressed with exactly `mods` (Shift, Command, Option and Control).
+fn digit(ev: &KeyEvent, mods: rune::Mods) -> Option<usize> {
+    let m = ev.mods;
+    if (m.shift, m.cmd, m.alt, m.ctrl) != (mods.shift, mods.cmd, mods.alt, mods.ctrl) {
+        return None;
+    }
+    let c = match &ev.key {
+        Key::Command(c) => *c,
+        Key::Text(t) if t.chars().count() == 1 => t.chars().next()?,
+        _ => return None,
+    };
+    c.to_digit(10).filter(|n| (1..=9).contains(n)).map(|n| n as usize)
+}
+
+/// The first nine items a digit can pick, in order: what each runs, and whether it closes the
+/// menu's open submenus as a press on it does.
+fn numbered_picks(entries: &[MenuEntry]) -> Vec<(Vec<Pick>, bool)> {
+    entries
+        .iter()
+        .filter_map(|e| match e {
+            MenuEntry::Item(item) if item.numberable() => Some((item.picks.clone(), item.closes_submenus())),
+            _ => None,
+        })
+        .take(9)
+        .collect()
+}
+
+/// Hangs `Menu::numbered`'s digits on the menu's surface: digit n runs the nth item that can be
+/// picked, closing the menu's open submenus first as a press does.
+fn numbered(frame: El, picks: Vec<(Vec<Pick>, bool)>, mods: rune::Mods, tree: &Closers) -> El {
+    let Some(bind) = picks.iter().find_map(|(p, _)| p.first()).map(|p| p.bind.clone()) else { return frame };
+    let tree = tree.clone();
+    bind(
+        frame,
+        Rc::new(move |s: &mut AnyState, ev: &KeyEvent, tx: &mut Tx| {
+            let Some((runs, closes)) = digit(ev, mods).and_then(|n| picks.get(n - 1)) else { return false };
+            if *closes {
+                close_submenus(&tree, s);
+            }
+            for p in runs {
+                (p.run)(s, tx);
+            }
+            true
+        }),
+    )
 }
 
 fn plain(ev: &KeyEvent) -> bool {
@@ -164,6 +219,8 @@ pub struct Menu {
     look: Look,
     /// Keys given to separators, by entry index; the rest are keyed `sep{index}`.
     sep_keys: Vec<(usize, String)>,
+    /// [`Self::numbered`]: the modifiers its digits are pressed with.
+    numbered: Option<rune::Mods>,
 }
 
 /// A menu's own padding, separator spacing, inner border and backdrop; `None` keeps the theme's.
@@ -209,6 +266,7 @@ impl Menu {
             secondary_repost: None,
             look: Look::default(),
             sep_keys: Vec::new(),
+            numbered: None,
         }
     }
     /// Accessible name for the open menu (`role="menu"`, ARIA `aria-label`), matching
@@ -333,6 +391,24 @@ impl Menu {
     /// ```
     pub fn leading_checks(mut self, on: bool) -> Self {
         self.look.leading_checks = on;
+        self
+    }
+    /// Digits 1–9 pick the menu's items by place, as a press on the row does: the first nine
+    /// items that can be picked (enabled, with an `on_select`, and no submenu), separators,
+    /// labels and custom rows not counted. `mods` are the modifiers the digit is pressed with,
+    /// exactly: none for bare digits (a snooze menu's 1–5), Command for ⌘1–9. The menu's own
+    /// keys (arrows, Return, typeahead) are unchanged; a digit past the last item is left alone.
+    ///
+    /// ```
+    /// use rune_kit::{Menu, MenuItem};
+    ///
+    /// let _menu = Menu::new("when")
+    ///     .numbered(rune::Mods::default())
+    ///     .item(MenuItem::new("In an hour").on_select(|_: &mut ()| {}))
+    ///     .item(MenuItem::new("Tomorrow").on_select(|_: &mut ()| {}));
+    /// ```
+    pub fn numbered(mut self, mods: rune::Mods) -> Self {
+        self.numbered = Some(mods);
         self
     }
     pub fn group_label(mut self, l: impl Into<String>) -> Self {
@@ -532,6 +608,7 @@ impl Menu {
             .unwrap_or(0);
         let lead_column = look.leading_checks
             && self.entries.iter().any(|e| matches!(e, MenuEntry::Item(item) if item.wants_lead_column()));
+        let digits = self.numbered.map(|mods| (mods, numbered_picks(&self.entries)));
         for (i, entry) in self.entries.into_iter().enumerate() {
             list = list.child(match entry {
                 MenuEntry::Item(item) => {
@@ -557,6 +634,10 @@ impl Menu {
                 MenuEntry::Custom(e) => e,
             });
         }
+        let frame = match digits {
+            Some((mods, picks)) => numbered(frame, picks, mods, tree),
+            None => frame,
+        };
         frame.child(fit_scroll_bar(k, &self.key, list))
     }
 

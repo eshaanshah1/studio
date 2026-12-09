@@ -8,7 +8,7 @@ use rune::{Direction, El, Icon, Key, KeyEvent, TextStyle, Tx, col, el, icon, row
 use super::super::overlay::Placement;
 use super::super::popover::anchored;
 use super::{
-    AnyState, Closers, Menu, MenuEntry, MenuStyle, RowHover, SUBMENU_HOVER_DELAY, Select, SubToggle,
+    AnyState, Closers, KeyFn, Menu, MenuEntry, MenuStyle, Pick, RowHover, SUBMENU_HOVER_DELAY, Select, SubToggle,
     close_submenus, plain, submenu_arrows,
 };
 use crate::{Kit, State};
@@ -35,6 +35,8 @@ pub struct MenuItem {
     pub(super) sub_toggle: Option<SubToggle>,
     state: State,
     selects: Vec<Select>,
+    /// What picking it runs, for a [`Menu::numbered`] menu's digit.
+    pub(super) picks: Vec<Pick>,
 }
 
 impl MenuItem {
@@ -57,6 +59,7 @@ impl MenuItem {
             sub_toggle: None,
             state: State::Rest,
             selects: Vec::new(),
+            picks: Vec::new(),
         }
     }
     /// Explicit element key for this item row instead of the default positional
@@ -92,7 +95,8 @@ impl MenuItem {
         self.icon = Some(i);
         self
     }
-    /// Anything before the label (an avatar, …).
+    /// Anything before the label (an avatar, an app's icon), in the icon's column: after the
+    /// check when the menu leads with checks, lined up with the other rows' icons.
     pub fn lead(mut self, e: El) -> Self {
         self.lead = Some(e);
         self
@@ -221,6 +225,16 @@ impl MenuItem {
         self.on_select_tx(move |s: &mut S, _: &mut Tx| f(s))
     }
     pub fn on_select_tx<S: 'static>(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
+        let f = Rc::new(f);
+        let run = f.clone();
+        self.picks.push(Pick {
+            run: Rc::new(move |s: &mut AnyState, tx: &mut Tx| {
+                if let Some(s) = s.downcast_mut::<S>() {
+                    run(s, tx);
+                }
+            }),
+            bind: Rc::new(|e: El, h: KeyFn| e.on_key(move |s: &mut S, ev: &KeyEvent, tx: &mut Tx| h(s as &mut AnyState, ev, tx))),
+        });
         self.selects.push(Box::new(move |e: El, closers: Closers| {
             e.on_press_tx(move |s: &mut S, tx: &mut Tx| {
                 close_submenus(&closers, s);
@@ -228,6 +242,16 @@ impl MenuItem {
             })
         }));
         self
+    }
+
+    /// Whether a digit can pick it: enabled, with something to run, and no submenu of its own.
+    pub(super) fn numberable(&self) -> bool {
+        self.is_enabled() && self.sub.is_none() && !self.picks.is_empty()
+    }
+
+    /// Whether picking it closes the menu's open submenus: all but a checkbox or radio do.
+    pub(super) fn closes_submenus(&self) -> bool {
+        self.checked.is_none()
     }
 
     pub(super) fn is_enabled(&self) -> bool {
@@ -246,7 +270,7 @@ impl MenuItem {
 
     /// Whether this row puts something in a leading check-and-icon column.
     pub(super) fn wants_lead_column(&self) -> bool {
-        self.icon.is_some() || self.checked.is_some()
+        self.icon.is_some() || self.lead.is_some() || self.checked.is_some()
     }
 
     pub(super) fn build(self, k: &Kit, style: MenuStyle, fallback_key: String, row_hover: Option<RowHover>, tree: &Closers, layer: &mut Vec<El>) -> El {
@@ -270,9 +294,6 @@ impl MenuItem {
         // its intrinsic width (no `grow(1.0)`, whose zero flex-basis would leave the menu at its
         // minimum width) while still shrinking when the surface clamps to a narrow window.
         let mut content = row().key("content").shrink().min_w(0.0).gap(8.0).center_y().a11y_hidden();
-        if let Some(l) = self.lead {
-            content = content.child(l);
-        }
         let icon_ink = if danger {
             c.danger.fg
         } else if standard {
@@ -285,10 +306,13 @@ impl MenuItem {
         if let Some(on) = leading_check {
             let mark = icon(k.glyph.check_small, 14.0).color(icon_ink).opacity(if on { 1.0 } else { 0.0 });
             content = content.child(el().key("indicator").size(14.0, 14.0).center().child(mark));
-        } else if lead_column && self.icon.is_none() {
+        } else if lead_column && self.icon.is_none() && self.lead.is_none() {
             content = content.child(el().key("lead-slot").size(14.0, 14.0));
         }
-        if let Some(i) = self.icon {
+        // What leads the row (an app's icon, an avatar) stands in the icon's column.
+        if let Some(l) = self.lead {
+            content = content.child(l);
+        } else if let Some(i) = self.icon {
             content = content.child(icon(i, 14.0).key("icon").color(icon_ink));
         }
         let label = text(self.label).key("label").font(font).color(ink).truncate();
@@ -460,4 +484,4 @@ impl MenuItem {
         e
     }
 }
-
+
