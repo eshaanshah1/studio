@@ -588,6 +588,15 @@ impl RuntimeCore {
                 (self.paint.drawn[i][1] + dy, (rect[3] - rect[1]).max(0.0) * scale)
             };
             let Some(s) = self.viewport_of(i).filter(|&s| self.tree.nodes[s].path == r.viewport) else { continue };
+            // Only what its growth row shows of it yet: a fold gliding open carries it in on
+            // its bottom edge, and the view follows that edge.
+            let row = std::iter::successors(self.tree.nodes[i].parent.map(|_| i), |&p| self.tree.nodes[p].parent)
+                .take_while(|&p| p != s)
+                .find(|&p| self.tree.nodes[p].parent.is_some_and(|c| self.tree.nodes[c].growth.is_some()));
+            let drawn_h = match row {
+                Some(row) if row != i => drawn_h.min((self.paint.drawn[row][1] + self.paint.drawn[row][3] - drawn_top).max(0.0)),
+                _ => drawn_h,
+            };
             let scale = self.paint.drawn_scale[s];
             if scale <= 1e-4 { continue; }
             let Some(cover) = self.stuck_cover_for(&r.viewport, r.scope.as_deref(), &r.key, r.highlight.as_deref()) else { continue };

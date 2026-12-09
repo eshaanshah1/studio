@@ -55,8 +55,10 @@ impl El {
     /// they go, keeping their velocity when a change reverses one mid-glide. Only what shows
     /// moves: the part of a change below the window's bottom edge (where the row last drew)
     /// lands at once, before the glide when shutting and after it when opening. Hold the row's
-    /// header with [`crate::Tx::keep_on_screen`] so its top stays put. Implies
-    /// [`El::arrives_whole`].
+    /// header with [`crate::Tx::keep_on_screen`] so its top stays put. A reveal in the same
+    /// commit ([`crate::Tx::scroll_into_view`]) naming the row or something in it glides all of
+    /// it instead, the viewport following its bottom edge just far enough to show what opened.
+    /// Implies [`El::arrives_whole`].
     pub fn fold_glide(mut self, spring: rune_motion::Spring) -> Self {
         self.flags.set(ElFlags::WHOLE, true);
         self.cold_mut().glide = Some(crate::growth::FoldGlide { spring, feather: self.cold.glide.and_then(|g| g.feather) });

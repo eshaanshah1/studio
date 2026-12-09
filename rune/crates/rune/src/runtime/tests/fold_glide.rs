@@ -956,3 +956,43 @@ fn a_padded_fold_shut_from_its_stuck_header_clips_lifted_steps_at_the_header_top
     }
     assert!(!rt.animating);
 }
+
+/// A 280 pt fold under a 28 pt header with 100 pt below it, at the end of a 300 pt
+/// `stick_bottom` viewport.
+fn revealed_fold_view(open: &bool, _: &mut Cx<bool>) -> El {
+    let mut group = col().key("group").w_full().child(el().key("hdr").w_full().h(28.0));
+    if *open {
+        group = group.child(col().key("steps").w_full().children((0..10).map(|k| el().key(format!("step-{k}")).w_full().h(28.0))));
+    }
+    let stack = col().key("stack").w_full().growth(GrowthSpec::default()).children([
+        el().key("before").w_full().h(400.0),
+        col().key("turn").w_full().fold_glide(rune_motion::Spring::new(0.3, 0.0)).child(group),
+        el().key("after").w_full().h(100.0),
+    ]);
+    col().key("scroll").size(300.0, 300.0).scroll(ScrollSpec { stick_bottom: true }).child(stack)
+}
+
+#[test]
+fn a_fold_opened_with_a_reveal_glides_whole_and_the_view_follows_it() {
+    // Held by its header and revealed, a fold taller than the room under it at a pinned end
+    // glides all the way open while the view rises just far enough to show it, never jumping.
+    let mut rt = Runtime::new(false, revealed_fold_view, (300.0, 300.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    for _ in 0..4 { rt.frame(1.0 / 60.0); }
+    let hdr_y = |rt: &Runtime<bool>| rt.elements().into_iter().find(|e| e.key.as_deref() == Some("hdr")).unwrap().rect[1];
+    let before = hdr_y(&rt);
+    assert!((before - 172.0).abs() < 0.5, "starts 172 pt down: {before}");
+    rt.update(|open, tx| { *open = true; tx.keep_on_screen("hdr"); tx.scroll_into_view("steps"); });
+    let mut ys = vec![before];
+    for _ in 0..90 {
+        rt.frame(1.0 / 60.0);
+        ys.push(hdr_y(&rt));
+    }
+    assert!((ys[1] - before).abs() < 0.5, "the header holds while the fold fills the room under it: {ys:?}");
+    assert!(ys.windows(2).all(|w| w[1] <= w[0] + 0.5), "then only rises: {ys:?}");
+    let step = ys.windows(2).map(|w| w[0] - w[1]).fold(0.0, f32::max);
+    assert!(step < 40.0, "no frame jumps {step} pt: {ys:?}");
+    // The steps end at the viewport's bottom: 300 - 28 - 280.
+    assert!((ys.last().unwrap() - -8.0).abs() < 0.5, "it rises just far enough: {ys:?}");
+    assert!(!rt.animating, "settled");
+}
