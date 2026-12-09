@@ -133,11 +133,14 @@ pub struct Turn {
     /// In what the person wrote: byte ranges drawn as links, each with the id [`Links`] hears
     /// when it is pressed.
     pub links: Vec<(Range<usize>, String)>,
+    /// On what the person wrote: another of theirs follows right under it, so its bubble keeps
+    /// all four corners round and only the last of the stack points to the speaker.
+    pub followed: bool,
 }
 
 impl Turn {
     fn of(kind: Kind) -> Turn {
-        Turn { kind, above: Vec::new(), below: Vec::new(), corner: Vec::new(), dimmed: false, pictures: Vec::new(), mark: None, found: None, links: Vec::new() }
+        Turn { kind, above: Vec::new(), below: Vec::new(), corner: Vec::new(), dimmed: false, pictures: Vec::new(), mark: None, found: None, links: Vec::new(), followed: false }
     }
 
     pub fn user(s: impl Into<String>) -> Turn {
@@ -183,6 +186,13 @@ impl Turn {
     /// Pictures sent with the message, drawn over its bubble.
     pub fn pictures(mut self, p: Vec<Pixels>) -> Turn {
         self.pictures = p;
+        self
+    }
+
+    /// Another of the person's messages follows right under this one: its bubble's corner by
+    /// the edge stays round, leaving the squared one to the last of the stack.
+    pub fn followed(mut self, on: bool) -> Turn {
+        self.followed = on;
         self
     }
 
@@ -247,14 +257,14 @@ pub fn chat_linked<S: 'static>(c: &Colors, key: &str, turns: &[Turn], links: Opt
         let key = format!("t{i}");
         let (body, end) = match &turns[i].kind {
             Kind::User(s) => match &turns[i].found {
-                Some(q) if turns[i].pictures.is_empty() => (bubble(c, found_text(c, s, q)), i),
-                _ => (sent_with(c, s, &turns[i].links, links, &turns[i].pictures, i, &on_action), i),
+                Some(q) if turns[i].pictures.is_empty() => (bubble(c, found_text(c, s, q), turns[i].followed), i),
+                _ => (sent_with(c, s, &turns[i].links, links, &turns[i].pictures, turns[i].followed, i, &on_action), i),
             },
             Kind::Reply(md) => match &turns[i].found {
                 Some(q) => (reply_found::<S>(c, md, q), i),
                 None => (dressed(c, md, links), i),
             },
-            Kind::Answered(said) => (answered(c, said), i),
+            Kind::Answered(said) => (answered_bubble(c, said, turns[i].followed), i),
             Kind::Tool { .. } => {
                 let mut tools = Vec::new();
                 while let Some(t) = turns.get(i + tools.len()) {
@@ -293,7 +303,7 @@ const PICTURE: f32 = 112.0;
 pub const PICTURES: [&str; 8] = ["picture/0", "picture/1", "picture/2", "picture/3", "picture/4", "picture/5", "picture/6", "picture/7"];
 
 /// What the person wrote with its pictures, each a press `on_action` hears as [`PICTURES`].
-fn sent_with<S: 'static>(c: &Colors, s: &str, ranges: &[(Range<usize>, String)], links: Option<&Links<S>>, pictures: &[Pixels], turn: usize, on_action: &OnAction<S>) -> El {
+fn sent_with<S: 'static>(c: &Colors, s: &str, ranges: &[(Range<usize>, String)], links: Option<&Links<S>>, pictures: &[Pixels], followed: bool, turn: usize, on_action: &OnAction<S>) -> El {
     let shots = pictures.iter().enumerate().map(|(i, p)| {
         let shot = shot(c, i, p);
         match PICTURES.get(i) {
@@ -305,8 +315,8 @@ fn sent_with<S: 'static>(c: &Colors, s: &str, ranges: &[(Range<usize>, String)],
         }
     });
     let words = match links.filter(|_| !ranges.is_empty()) {
-        Some(l) => bubble(c, linked(c, s, ranges, l)),
-        None => user(c, s),
+        Some(l) => bubble(c, linked(c, s, ranges, l), followed),
+        None => words(c, s, followed),
     };
     over(words, !s.trim().is_empty(), shots.collect())
 }
@@ -349,7 +359,12 @@ fn over(words: El, said: bool, shots: Vec<El>) -> El {
 /// breaks inside itself rather than run past the bubble's edge, as the web's
 /// `overflow-wrap: anywhere`; so does every word the conversation draws.
 pub fn user(c: &Colors, s: &str) -> El {
-    bubble(c, text(s.to_owned()).font(ty::body()).color(c.text).selectable(true).wrap_anywhere())
+    words(c, s, false)
+}
+
+/// [`user`], its corner by the edge kept round when another message follows it.
+fn words(c: &Colors, s: &str, followed: bool) -> El {
+    bubble(c, text(s.to_owned()).font(ty::body()).color(c.text).selectable(true).wrap_anywhere(), followed)
 }
 
 /// What the person wrote with `ranges` drawn as links in the replies' link colour, each pressed
@@ -365,16 +380,22 @@ fn linked<S: 'static>(c: &Colors, s: &str, ranges: &[(Range<usize>, String)], li
     t.on_link(move |st: &mut S, id: &str, tx: &mut Tx| press(st, id, tx))
 }
 
-/// The person's bubble around `inside`.
-fn bubble(c: &Colors, inside: El) -> El {
+/// The person's bubble around `inside`: its corner by the edge squared off toward the speaker,
+/// unless another of their messages follows it.
+fn bubble(c: &Colors, inside: El, followed: bool) -> El {
     let r = radius::lg();
-    let bubble = col().key("bubble").max_w(BUBBLE_MAX).min_w(0.0).shrink().px(space::s3()).py(space::s2()).fill(c.surface).border(1.0, c.border).corners([r, r, radius::sm() / 2.0, r]).child(inside);
+    let tail = if followed { r } else { radius::sm() / 2.0 };
+    let bubble = col().key("bubble").max_w(BUBBLE_MAX).min_w(0.0).shrink().px(space::s3()).py(space::s2()).fill(c.surface).border(1.0, c.border).corners([r, r, tail, r]).child(inside);
     row().w_full().justify_end().child(bubble)
 }
 
 /// A round the person answered, in their bubble: each question small and faint over what was
 /// said to it, "not answered" for one left, and who answered when it wasn't the person.
 pub fn answered(c: &Colors, said: &[Said]) -> El {
+    answered_bubble(c, said, false)
+}
+
+fn answered_bubble(c: &Colors, said: &[Said], followed: bool) -> El {
     let pairs = said.iter().enumerate().map(|(i, s)| {
         let mut answer = row().key("answer").w_full().gap(space::s2()).items_center().flex_wrap();
         answer = match &s.answer {
@@ -386,7 +407,7 @@ pub fn answered(c: &Colors, said: &[Said]) -> El {
         }
         col().key(format!("q{i}")).w_full().gap(space::s0_5()).child(text(s.asked.clone()).font(ty::small()).color(c.text_muted).wrap_anywhere().key("asked")).child(answer)
     });
-    bubble(c, col().w_full().gap(space::s3()).children(pairs))
+    bubble(c, col().w_full().gap(space::s3()).children(pairs), followed)
 }
 
 /// What the agent wrote back: Markdown across the width, in the body face. A link opens in the
