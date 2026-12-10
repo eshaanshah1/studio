@@ -1,0 +1,1 @@
+- `WebView` on macOS: `set_background` shows where the page paints nothing (WebKit cleared the view's layer, so the window's own background showed instead), and a page that fits its element hands every wheel to Rune rather than rubber-banding it, so the content around it keeps scrolling.

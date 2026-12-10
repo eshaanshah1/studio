@@ -55,9 +55,9 @@ pub enum WebPhase {
 ///
 /// The page lays out at the element's size: it never scrolls itself, so give the element the
 /// page's own height ([`WebView::height`]) to show all of it, and hand the app's waker to
-/// [`WebView::set_waker`] so `poll` hears when that height changes. A scroll wheel over a part
-/// of the page that can't scroll goes on to Rune, so the content around the page keeps
-/// scrolling. Links the person follows open in their browser.
+/// [`WebView::set_waker`] so `poll` hears when that height changes. A page that fits its element
+/// never takes the wheel: it goes on to Rune, so the content around the page keeps scrolling.
+/// Over a taller page, the wheels it can't use do. Links the person follows open in their browser.
 ///
 /// Rune draws the page into a hole it cuts in the window's own pass. Inside an isolated layer
 /// (an ancestor's partial opacity or enter/exit fade, `El::blur`, `El::rotate`, `El::cache`)

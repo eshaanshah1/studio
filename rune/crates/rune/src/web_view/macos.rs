@@ -1,7 +1,8 @@
 //! One window's web pages on macOS: `WKWebView`s in a flipped host view under the Metal layer,
 //! moved in the drawable's Core Animation transaction (`system_material::macos::Materials`
 //! presents both), a hit-test gate that lets the pointer reach a page only where it is topmost
-//! in Rune's paint, wheels a page doesn't use handed back to Rune, and parking by snapshot.
+//! in Rune's paint, wheels a page doesn't use handed back to Rune (every wheel, over a page that
+//! fits its element), and parking by snapshot.
 
 #![allow(unsafe_code)]
 
@@ -92,6 +93,58 @@ fn page_of(view: *mut AnyObject) -> Option<Rc<Shared>> {
     KNOWN.with_borrow(|k| k.iter().find(|k| k.view == view as usize).and_then(|k| k.page.upgrade()))
 }
 
+/// Hands a wheel over the page's view to Rune's view, the host's superview, to scroll with.
+unsafe fn wheel_to_rune(view: *mut AnyObject, event: *mut AnyObject) {
+    // SAFETY: the page's view and an NSEvent, on the main thread.
+    unsafe {
+        if view.is_null() || event.is_null() { return; }
+        let host: *mut AnyObject = msg_send![view, superview];
+        if host.is_null() { return; }
+        let content: *mut AnyObject = msg_send![host, superview];
+        if !content.is_null() { let _: () = msg_send![content, scrollWheel: event]; }
+    }
+}
+
+/// The page's view: a `WKWebView` that keeps its background and gives every wheel to Rune while
+/// its page fits it.
+///
+/// WebKit clears the view's layer whenever it updates it, so the colour goes back on after. And
+/// it would take the wheels of a page with nothing to scroll itself, to rubber-band it, so the
+/// content around the page would stop scrolling under the pointer; a page taller than its view
+/// scrolls as ever.
+fn web_view_class() -> Option<&'static AnyClass> {
+    const NAME: &CStr = c"RuneWebView";
+    if let Some(c) = AnyClass::get(NAME) { return Some(c); }
+    let mut b = ClassBuilder::new(NAME, class(c"WKWebView")?)?;
+    unsafe extern "C-unwind" fn wheel(this: &AnyObject, _: Sel, event: *mut AnyObject) {
+        let me = std::ptr::from_ref(this).cast_mut();
+        // SAFETY: AppKit calls this on the main thread with the wheel's NSEvent.
+        unsafe {
+            let bounds: CGRect = msg_send![this, bounds];
+            let height = page_of(me).and_then(|p| p.height.get());
+            if height.is_none_or(|h| f64::from(h) <= bounds.size.height + 1.0) {
+                wheel_to_rune(me, event);
+            } else if let Some(web) = class(c"WKWebView") {
+                let _: () = msg_send![super(this, web), scrollWheel: event];
+            }
+        }
+    }
+    unsafe extern "C-unwind" fn update_layer(this: &AnyObject, _: Sel) {
+        let me = std::ptr::from_ref(this).cast_mut();
+        // SAFETY: AppKit calls this on the main thread.
+        unsafe {
+            if let Some(web) = class(c"WKWebView") { let _: () = msg_send![super(this, web), updateLayer]; }
+            if let Some(page) = page_of(me) { set_background(this, page.background.get()); }
+        }
+    }
+    // SAFETY: the signatures match NSResponder's `scrollWheel:` and NSView's `updateLayer`.
+    unsafe {
+        b.add_method(sel!(scrollWheel:), wheel as unsafe extern "C-unwind" fn(_, _, _));
+        b.add_method(sel!(updateLayer), update_layer as unsafe extern "C-unwind" fn(_, _));
+    }
+    Some(b.register())
+}
+
 /// The host view: flipped, so frames come straight from Rune's top-left points, and hit only
 /// where its gate says a page is topmost.
 fn host_class() -> Option<&'static AnyClass> {
@@ -166,14 +219,8 @@ fn delegate_class() -> Option<&'static AnyClass> {
         std::ptr::null_mut()
     }
     unsafe extern "C-unwind" fn unused_wheel(_: &AnyObject, _: Sel, view: *mut AnyObject, event: *mut AnyObject) {
-        // SAFETY: the page's view and the NSEvent WebKit didn't use, on the main thread: Rune's
-        // view, the host's superview, scrolls with it instead.
-        unsafe {
-            let host: *mut AnyObject = msg_send![view, superview];
-            if host.is_null() || event.is_null() { return; }
-            let content: *mut AnyObject = msg_send![host, superview];
-            if !content.is_null() { let _: () = msg_send![content, scrollWheel: event]; }
-        }
+        // SAFETY: the page's view and the NSEvent WebKit didn't use, on the main thread.
+        unsafe { wheel_to_rune(view, event) }
     }
     // SAFETY: the signatures match WKScriptMessageHandler, WKNavigationDelegate and WKUIDelegate
     // (including WebKit's `_webView:didNotHandleWheelEvent:`, which it sends when it implements it).
@@ -413,7 +460,7 @@ impl WebHost {
             let _: () = msg_send![&*scripts, addUserScript: &*script];
             let _: () = msg_send![&*config, setUserContentController: &*scripts];
             if let Some(store) = STORE.with(Clone::clone) { let _: () = msg_send![&*config, setWebsiteDataStore: &*store]; }
-            let view: *mut AnyObject = msg_send![class(c"WKWebView")?, alloc];
+            let view: *mut AnyObject = msg_send![web_view_class()?, alloc];
             let view: *mut AnyObject = msg_send![view, initWithFrame: rect(0.0, 0.0, 1.0, 1.0), configuration: &*config];
             let view = Retained::from_raw(view)?;
             let no: Retained<AnyObject> = Retained::retain(msg_send![class(c"NSNumber")?, numberWithBool: false])?;
