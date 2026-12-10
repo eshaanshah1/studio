@@ -6,27 +6,18 @@
 use rune::{El, TextStyle, col, row, text};
 use rune_kit::diff::{DiffState, DiffView, EmptySide, FoldRow};
 
-use crate::color::{Colors, Oklch};
+use crate::color::Colors;
 use crate::kit::kit;
 use crate::radius;
 use crate::space;
 use crate::text as ty;
-
-/// Green for added, red for removed, a step apart in lightness as well as hue.
-fn classic(c: &Colors) -> (rune::Color, rune::Color) {
-    if c.dark {
-        (Oklch::new(0.76, 0.17, 150.0).color(), Oklch::new(0.70, 0.19, 25.0).color())
-    } else {
-        (Oklch::new(0.56, 0.16, 150.0).color(), Oklch::new(0.56, 0.20, 27.0).color())
-    }
-}
 
 /// Draws the diff in `get(s)` (kept in the app's state; `get_mut` for its scroll, folds and
 /// selection): each file a card on the page, a bar down the gutter of each changed line, the
 /// line tinted and the changed words a step further.
 pub fn diff<S: 'static>(s: &S, c: &Colors, key: &str, get: impl Fn(&S) -> &DiffState + 'static, get_mut: impl Fn(&mut S) -> &mut DiffState + 'static) -> El {
     let mut k = kit(c);
-    let (added, removed) = classic(c);
+    let (added, removed) = (c.added, c.removed);
     k.c.success.icon = added;
     k.c.success.fg = added;
     k.c.danger.icon = removed;
@@ -55,7 +46,7 @@ pub fn diff<S: 'static>(s: &S, c: &Colors, key: &str, get: impl Fn(&S) -> &DiffS
 /// sits. It fills the height it is given and scrolls.
 pub fn diff_bare<S: 'static>(s: &S, c: &Colors, key: &str, get: impl Fn(&S) -> &DiffState + Clone + 'static, get_mut: impl Fn(&mut S) -> &mut DiffState + 'static) -> El {
     let mut k = kit(c);
-    let (added, removed) = classic(c);
+    let (added, removed) = (c.added, c.removed);
     k.c.success.icon = added;
     k.c.success.fg = added;
     k.c.danger.icon = removed;
@@ -91,9 +82,9 @@ pub fn diff_lines<S: 'static>(s: &S, c: &Colors, key: &str, get: impl Fn(&S) -> 
     col().w_full().h_full().clip_rounded(0.0).child(view.pin(Some(0.0), Some(-FILE_ROW), Some(0.0), Some(0.0)))
 }
 
-/// How much a change adds and takes away, in the diff's own green and red: "+81 −0".
+/// How much a change adds and takes away, in the colours' added and removed: "+81 −0".
 pub fn counts(c: &Colors, added: usize, removed: usize) -> El {
-    let (add, del) = classic(c);
+    let (add, del) = (c.added, c.removed);
     counts_in(add, del, added, removed)
 }
 

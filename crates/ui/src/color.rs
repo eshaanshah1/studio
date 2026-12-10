@@ -54,11 +54,12 @@ pub enum Group {
     Controls,
     Overlays,
     Categories,
+    Changes,
     Terminal,
 }
 
 impl Group {
-    pub const ALL: [Group; 9] = [Group::Surfaces, Group::Text, Group::Lines, Group::States, Group::Accent, Group::Controls, Group::Overlays, Group::Categories, Group::Terminal];
+    pub const ALL: [Group; 10] = [Group::Surfaces, Group::Text, Group::Lines, Group::States, Group::Accent, Group::Controls, Group::Overlays, Group::Categories, Group::Changes, Group::Terminal];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -70,6 +71,7 @@ impl Group {
             Group::Controls => "Controls",
             Group::Overlays => "Overlays",
             Group::Categories => "Categories",
+            Group::Changes => "Changes",
             Group::Terminal => "Terminal",
         }
     }
@@ -84,6 +86,7 @@ impl Group {
             Group::Controls => "A control's track when off, and the thumb that slides on it.",
             Group::Overlays => "What dims the page under a dialog, and the shadow under raised things.",
             Group::Categories => "Six colours that tell things apart without ranking them: calendars, timeline blocks, people. Never for actions or state.",
+            Group::Changes => "A diff's added and removed lines, and its +n −n counts. An app may set its own on its colours; every diff view follows them.",
             Group::Terminal => "The sixteen colours a program names in a terminal. Only a terminal wears them.",
         }
     }
@@ -115,7 +118,7 @@ const fn ok(l: f32, c: f32, h: f32) -> Oklch {
 const WHITE: Oklch = ok(1.0, 0.0, 0.0);
 const BLACK: Oklch = ok(0.0, 0.0, 0.0);
 
-pub const TOKENS: [Token; 40] = [
+pub const TOKENS: [Token; 42] = [
     // Settled 2026-12-05 (dark): cool grey, chosen over neutral, near-black and black.
     t("background", Group::Surfaces, ok(0.185, 0.004, 265.0), ok(0.958, 0.004, 265.0)),
     // Settled 2026-12-05 (dark): the current step, chosen over flat, subtle and lifted.
@@ -158,6 +161,10 @@ pub const TOKENS: [Token; 40] = [
     t("teal", Group::Categories, ok(0.55, 0.075, 200.0), ok(0.50, 0.072, 200.0)),
     t("plum", Group::Categories, ok(0.61, 0.090, 318.0), ok(0.56, 0.105, 318.0)),
     t("rose", Group::Categories, ok(0.67, 0.085, 2.0), ok(0.62, 0.100, 2.0)),
+    // Green for added, red for removed, a step apart in lightness as well as hue: the diff's own
+    // inks, which were `classic` in the diff view until an app needed to set its own.
+    t("added", Group::Changes, ok(0.76, 0.17, 150.0), ok(0.56, 0.16, 150.0)),
+    t("removed", Group::Changes, ok(0.70, 0.19, 25.0), ok(0.56, 0.20, 27.0)),
     // Proposed 2026-12-09: the web's terminal palette (Foundry's `term-*`), the same sRGB to the
     // byte, dark then light. Its six hues are the web's code inks, each bright twin 30% toward the
     // text; black is near the page and white near the text. A terminal draws on its pane's own
@@ -251,6 +258,10 @@ pub struct Colors {
     pub shadow: Color,
     /// Clay, Ochre, Moss, Teal, Plum, Rose: see [`CATEGORIES`].
     pub categories: [Color; 6],
+    /// A diff's added and removed lines and counts. An app may set its own; every diff view
+    /// reads them from here.
+    pub added: Color,
+    pub removed: Color,
     /// A terminal's sixteen ANSI colours: see [`TERMINAL`].
     pub terminal: [Color; 16],
 }
@@ -279,6 +290,8 @@ impl Colors {
             scrim: v("scrim"),
             shadow: v("shadow"),
             categories: CATEGORIES.map(v),
+            added: v("added"),
+            removed: v("removed"),
             terminal: TERMINAL.map(v),
         }
     }
