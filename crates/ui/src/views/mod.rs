@@ -3,6 +3,7 @@
 pub mod aside;
 pub mod band;
 pub mod diff;
+pub mod handoff;
 pub(crate) mod draft;
 pub mod lightbox;
 pub mod log;
