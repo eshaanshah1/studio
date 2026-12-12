@@ -528,6 +528,7 @@ pub use rune_core::tok;
 pub use rune_core::tracked;
 pub use rune_edit as edit;
 pub use rune_image as image;
+pub use rune_media::h264;
 pub use rune_media::native_surface;
 pub use rune_motion::Anim;
 pub use rune_motion::AnimExt;
