@@ -53,6 +53,7 @@ pub(super) struct PendingApp {
     pub(super) initial_windows: Vec<super::islands::PendingIsland>,
     #[cfg(debug_assertions)]
     pub(super) dev_state_key: Option<String>,
+    pub(super) keep_frame: Option<String>,
     start: StartFn,
 }
 
@@ -396,6 +397,7 @@ impl<S: 'static> TypedWebApp<S> {
             .then(|| super::dev_state::storage_key(title, canvas_id.as_deref()));
         #[cfg(debug_assertions)]
         let restore_key = dev_state_key.clone();
+        let keep_frame = app.keep_frame.take();
         let start = Self::build_start(
             app,
             Some("main".into()),
@@ -428,6 +430,7 @@ impl<S: 'static> TypedWebApp<S> {
             initial_windows,
             #[cfg(debug_assertions)]
             dev_state_key,
+            keep_frame,
             start,
         })
     }

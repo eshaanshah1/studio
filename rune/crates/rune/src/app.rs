@@ -186,6 +186,9 @@ pub struct App<S: 'static> {
     /// `App::font_url_later`'s fonts, which a web app fetches after its first frame.
     #[cfg(target_arch = "wasm32")]
     pub(crate) late_font_urls: Vec<String>,
+    /// `App::web_keep_frame`'s `localStorage` key.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) keep_frame: Option<String>,
     pub(crate) float_on_open: bool,
     /// `App::app_id`: per-window Wayland `app_id` / X11 `WM_CLASS` override; falls back to `rune::set_app_id`.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
@@ -294,6 +297,8 @@ impl<S: 'static> App<S> {
             font_urls: Vec::new(),
             #[cfg(target_arch = "wasm32")]
             late_font_urls: Vec::new(),
+            #[cfg(target_arch = "wasm32")]
+            keep_frame: None,
             float_on_open: false,
             app_id: None,
             open_inactive: false,

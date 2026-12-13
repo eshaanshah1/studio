@@ -1,5 +1,6 @@
-//! Synchronizes `Runtime::web_images` to the browser's `[data-rune-web-images]` DOM layer on
-//! every drawn frame without triggering JS work when nothing changed.
+//! Synchronizes the canvas's DOM layers to each frame without triggering JS work when nothing
+//! changed: `Runtime::web_images` to `[data-rune-web-images]`, and `El::web` pages to their
+//! `<iframe>`s in `[data-rune-web-views]` (`web_view::web`).
 
 use wasm_bindgen::{JsValue, prelude::*};
 
@@ -12,6 +13,7 @@ extern "C" {
 #[derive(Default)]
 pub(super) struct WebImagesSync {
     last: Vec<crate::web_image::WebImageDraw>,
+    views: crate::web_view::web::WebHost,
 }
 
 impl WebImagesSync {
@@ -23,5 +25,10 @@ impl WebImagesSync {
         self.last.extend_from_slice(draws);
         let json = crate::web_image::to_json(draws);
         sync_web_images_js(handle, &json);
+    }
+
+    /// Places the pages `rt`'s last frame drew.
+    pub(super) fn sync_views(&mut self, handle: &JsValue, rt: &crate::runtime::RuntimeCore) {
+        self.views.sync(handle, &rt.instances, rt.env.scale, rt.page_offset(), rt.live_wake());
     }
 }

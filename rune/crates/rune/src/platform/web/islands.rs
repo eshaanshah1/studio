@@ -516,6 +516,8 @@ impl IslandManager {
                 cursor,
                 #[cfg(debug_assertions)]
                 _dev_state,
+                // An island is part of someone else's page, which keeps its own first frame.
+                keep_frame: None,
                 _menus: menus,
                 shortcuts,
                 input,

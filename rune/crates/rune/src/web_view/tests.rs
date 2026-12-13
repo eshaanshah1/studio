@@ -162,3 +162,56 @@ fn no_hole_reaches_the_window_from_an_isolated_layer() {
     let Some(px) = render(&mut rt, &[page.shared.id]) else { return };
     assert_eq!(alpha(&px, 30, 30), 255);
 }
+
+#[test]
+fn a_browser_frame_sits_at_the_page_cut_around_what_paints_over_it() {
+    let (rt, _page) = frame(false, true);
+    let draws = scan(&rt.instances);
+    // At 2 device pixels per CSS pixel, a document band 100 points down.
+    let at = place::place(&draws[0], 2.0, 100.0).expect("in view");
+    assert_eq!(at.rect, [10.0, 110.0, 40.0, 30.0]);
+    assert_eq!(at.clip, [10.0, 110.0, 40.0, 30.0]);
+    // The square Rune draws over it is cut out: above, below, left and right of it remain.
+    assert_eq!(at.pieces, [[0.0, 0.0, 40.0, 9.5], [0.0, 20.5, 40.0, 9.5], [0.0, 9.5, 19.5, 11.0], [30.5, 9.5, 9.5, 11.0]]);
+    assert_eq!(place::clip_path(&at.pieces[..1]), "path('M0 0h40v9.5h-40Z')");
+    assert_eq!(place::clip_path(&[]), "");
+    // Nothing over it: no cut.
+    let (rt, _page) = frame(false, false);
+    assert!(place::place(&scan(&rt.instances)[0], 2.0, 0.0).expect("in view").pieces.is_empty());
+}
+
+#[test]
+fn a_scrolled_page_s_frame_is_cut_to_its_clip_and_hides_once_scrolled_away() {
+    let draw = |y: f32| WebDraw { id: 1, rect: [0.0, y, 80.0, 60.0], clip: [0.0, 0.0, 100.0, 100.0], opacity: 1.0, layered: false, over: Vec::new() };
+    let at = place::place(&draw(-20.0), 2.0, 0.0).expect("partly in view");
+    assert_eq!((at.rect, at.clip), ([0.0, -10.0, 40.0, 30.0], [0.0, 0.0, 40.0, 20.0]));
+    assert!(place::place(&draw(-60.0), 2.0, 0.0).is_none());
+    let faded = WebDraw { opacity: 0.0, ..draw(0.0) };
+    assert!(place::place(&faded, 2.0, 0.0).is_none());
+}
+
+#[test]
+fn cutting_overlapping_covers_leaves_disjoint_pieces_of_the_rest() {
+    let base = [0.0, 0.0, 10.0, 10.0];
+    let cuts = [[2.0, 2.0, 6.0, 6.0], [4.0, 4.0, 8.0, 8.0], [-1.0, 9.0, 11.0, 12.0]];
+    let pieces = place::subtract(base, &cuts);
+    let area = |r: &[f32; 4]| (r[2] - r[0]) * (r[3] - r[1]);
+    // 100, less 16 and 16 overlapping by 4, less the bottom row of 10.
+    assert_eq!(pieces.iter().map(area).sum::<f32>(), 100.0 - 28.0 - 10.0);
+    for (i, a) in pieces.iter().enumerate() {
+        for b in &pieces[i + 1..] {
+            assert!(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], "{a:?} overlaps {b:?}");
+        }
+    }
+    // Covered whole: nothing left.
+    assert!(place::subtract(base, &[[-1.0, -1.0, 11.0, 11.0]]).is_empty());
+}
+
+#[test]
+fn a_posted_message_waits_for_the_page_and_runs_as_its_own_post() {
+    let page = WebView::url("https://example.com/");
+    page.post_message(r#"{"jsonrpc":"2.0","method":"x"}"#);
+    assert_eq!(page.shared.pending.borrow().messages, [r#"{"jsonrpc":"2.0","method":"x"}"#]);
+    let script = message_script("it's \"quoted\"\n</script>");
+    assert_eq!(script, r#"(function(t){var m;try{m=JSON.parse(t);}catch(e){m=t;}window.postMessage(m,'*');})("it's \"quoted\"\n</script>");"#);
+}

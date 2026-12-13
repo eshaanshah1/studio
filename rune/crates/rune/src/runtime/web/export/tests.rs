@@ -679,3 +679,46 @@ fn text_html_exports_span_letter_spacing_and_omits_uncopied_code_pad() {
     let html_s = super::css::text_html(spaced.text.as_deref().unwrap());
     assert!(html_s.contains("letter-spacing:2.5px"), "expected letter-spacing CSS: {html_s}");
 }
+
+static DOT: crate::Icon = crate::Icon { name: "dot", view: 16.0, body: "<circle cx=\"8\" cy=\"8\" r=\"4\"/>" };
+static BOXED: crate::Icon = crate::Icon::svg("boxed", "<svg viewBox=\"0 0 32 32\" fill=\"currentColor\"><rect width=\"32\" height=\"8\"/></svg>");
+
+struct Fields {
+    empty: crate::TextEdit,
+    draft: crate::TextEdit,
+}
+
+fn app_frame(s: &Fields, _: &mut Cx<Fields>) -> El {
+    let style = crate::TextStyle::new(13.0, 400.0);
+    let grey = crate::color::hex("#808080").unwrap();
+    crate::col().key("root").w_full().gap(8.0)
+        .child(crate::icon(&DOT, 16.0).key("dot").color(crate::color::hex("#ff0000").unwrap()))
+        .child(crate::icon(&BOXED, 16.0).key("boxed"))
+        .child(crate::text_input(&s.empty, style).key("empty").size(200.0, 24.0).placeholder("Message this session", grey))
+        .child(crate::text_input(&s.draft, style).key("draft").size(200.0, 24.0).placeholder("Message this session", grey))
+        .child(crate::row().key("turn").hover_group()
+            .child(crate::text("Done."))
+            .child(crate::col().key("reply").group_opacity(0.0, 1.0).child(crate::text("Reply"))))
+}
+
+#[test]
+fn a_frame_exports_icons_fields_and_leaves_hover_reveals_at_rest() {
+    let fields = Fields { empty: crate::TextEdit::new(""), draft: crate::TextEdit::new("half a thought") };
+    let mut rt = Runtime::new(fields, app_frame, (400.0, 600.0), Env::default());
+    rt.frame(0.0);
+    rt.frame(0.0);
+    let nodes = rt.export_nodes();
+    let at = |key: &str| nodes.iter().find(|n| n.path.ends_with(key)).unwrap_or_else(|| panic!("{key} exported"));
+    let dot = at("dot");
+    assert!(dot.inner.starts_with("<svg viewBox=\"0 0 16 16\" width=\"100%\""), "{}", dot.inner);
+    assert!(dot.inner.contains("fill=\"currentColor\"><circle"), "a fragment draws in its element's colour");
+    assert!(dot.decls.contains(&("color", "#ff0000".into())));
+    let boxed = at("boxed");
+    assert!(boxed.inner.starts_with("<svg width=\"100%\" height=\"100%\" aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 32 32\""), "{}", boxed.inner);
+    let empty = at("empty");
+    assert_eq!(empty.inner, "Message this session", "an empty field shows its placeholder");
+    assert!(empty.decls.contains(&("color", "#808080".into())), "in the placeholder's colour");
+    assert_eq!(at("draft").inner, "half a thought", "a field with text shows its text");
+    assert!(nodes.iter().any(|n| n.inner.contains("Done.")));
+    assert!(!nodes.iter().any(|n| n.inner.contains("Reply")), "what a hover reveals is left out at rest");
+}

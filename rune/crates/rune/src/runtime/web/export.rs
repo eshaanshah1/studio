@@ -47,6 +47,13 @@ pub(crate) fn escape(s: &str) -> String {
 }
 
 impl RuntimeCore {
+    /// The visible scene as static HTML at the window's width: `(body, css)`, as `--html` writes
+    /// for one width (`App::web_keep_frame`).
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn export_page(&self) -> (String, String) {
+        page::page(&[(self.viewport.0, self.export_nodes())])
+    }
+
     /// The visible scene as `ExportNode`s: what `--html` writes for one width.
     pub(crate) fn export_nodes(&self) -> Vec<ExportNode> {
         let mut out = Vec::new();
@@ -58,7 +65,9 @@ impl RuntimeCore {
             let n = &self.tree.nodes[i];
             let end = self.subtree_end(i);
             while stack.last().is_some_and(|&(e, _)| i >= e) { stack.pop(); }
-            if !self.allowed(i) || self.subtree_exiting(i) || n.vis.opacity <= 0.01 || n.input.is_some() || n.is_secure() {
+            // What a hover reveals (`El::group_opacity`) is at rest: no pointer is over a static page.
+            let resting = n.vis.group_opacity.map_or(1.0, |[rest, _]| rest);
+            if !self.allowed(i) || self.subtree_exiting(i) || n.vis.opacity <= 0.01 || resting <= 0.01 || n.is_secure() {
                 i = end;
                 continue;
             }
@@ -201,11 +210,29 @@ impl RuntimeCore {
         let mut decls = css::layout(&self.commit.layout.style(n.taffy).to_style(), i == 0);
         let [x0, y0, x1, y1] = n.target;
         css::paint(&n.vis, (x1 - x0, y1 - y0), self.host.system_reduced_transparency, &mut decls);
-        if let Some(spec) = n.text.as_deref().filter(|t| !t.redacted && !n.is_secure()) {
+        if let Some(inp) = n.input.as_deref() {
+            // A field shows what it holds, or its placeholder, in its own style: still text, as
+            // the page can't type into it before the wasm takes over.
+            if let Some(spec) = n.text.as_deref() {
+                css::text(spec, &mut decls);
+            }
+            if inp.edit.text.is_empty() {
+                if let Some(st) = inp.placeholder_style {
+                    decls.extend([("font-family", css::family(st.family)), ("font-size", css::px(st.size)), ("font-weight", css::num(st.weight))]);
+                }
+                decls.push(("color", css::color(inp.placeholder_color)));
+                inner = escape(&inp.placeholder);
+            } else {
+                inner = escape(&inp.edit.text);
+            }
+        } else if let Some(spec) = n.text.as_deref().filter(|t| !t.redacted && !n.is_secure()) {
             css::text(spec, &mut decls);
             inner = css::text_html(spec);
         } else if let Some(shape) = n.vis.resolve_shape([x1 - x0, y1 - y0], self.env.scale) {
             inner = css::svg(&shape, (x1 - x0, y1 - y0));
+        } else if let Some((icon, tint)) = n.vis.icon {
+            decls.push(("color", css::color(tint)));
+            inner = css::icon(crate::text::icon::swapped(icon));
         }
         if tag == "img" {
             let fit = if let Some(w) = web_img {

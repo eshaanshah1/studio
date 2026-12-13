@@ -83,7 +83,8 @@ pub fn set_icon_swap_size(size: Option<SwapSize>) {
 
 /// `icon`, or what the icon swap draws in its place.
 #[inline]
-pub(crate) fn swapped(icon: &'static Icon) -> &'static Icon {
+#[doc(hidden)]
+pub fn swapped(icon: &'static Icon) -> &'static Icon {
     if !SWAP_ACTIVE.load(Ordering::Acquire) {
         return icon;
     }

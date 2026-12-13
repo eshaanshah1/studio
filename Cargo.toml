@@ -13,8 +13,8 @@ version = "0.1.0"
 
 [workspace.dependencies]
 # Rune comes from `rune/` in this repo.
-rune = { path = "rune/crates/rune" }
-rune-kit = { path = "rune/crates/rune-kit" }
+rune = { path = "rune/crates/rune", default-features = false }
+rune-kit = { path = "rune/crates/rune-kit", default-features = false }
 studio-ui = { path = "crates/ui" }
 
 # Cargo does not inherit Rune's patches from a dependency's workspace; they must sit here too.

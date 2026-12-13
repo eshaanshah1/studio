@@ -9,13 +9,20 @@
 //! go. A parked page that comes back into view loads again behind its snapshot, which gives way
 //! once the page has loaded.
 //!
+//! In a browser (wasm32) each page is an `<iframe>` in an overlay over the canvas, placed every
+//! frame at the element's slot and cut to its clip, less what Rune paints over it. See
+//! [`WebView`] for what a browser keeps from the app.
+//!
 //! Elsewhere (other platforms, headless runs) the element draws its snapshot, if it has one, or
 //! nothing: lay out a placeholder of your own where that matters.
 
 mod phase;
+mod place;
 mod scan;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod web;
 #[cfg(test)]
 mod tests;
 
@@ -63,6 +70,26 @@ pub enum WebPhase {
 /// (an ancestor's partial opacity or enter/exit fade, `El::blur`, `El::rotate`, `El::cache`)
 /// there is no such pass, so there the element shows its snapshot, or nothing, and takes no
 /// input. Its own opacity and fades work.
+///
+/// # In a browser
+///
+/// On the web the page is an `<iframe>` over the canvas, at the element's rect, following its
+/// scroll and layout each frame, and cut to its clip and around what Rune paints over it. The
+/// frame takes the pointer and the wheel over it, even over a page that fits its element. A
+/// browser keeps more of a cross-origin page (another origin, or a sandboxed one) to itself:
+///
+/// - no snapshot: a parked page draws nothing until it loads again, and [`WebPhase::Loading`]
+///   shows nothing;
+/// - no height of its own: the page posts it to its parent as MCP Apps'
+///   `{"jsonrpc":"2.0","method":"ui/notifications/size-changed","params":{"height":…}}`,
+///   which Rune reads as [`WebView::height`]. A same-origin page needs nothing: Rune measures it;
+/// - no scripts: [`WebView::run_script`] runs only in a same-origin page. Use
+///   [`WebView::post_message`] to talk to any page;
+/// - no links: a link a cross-origin page follows loads in its frame, unless the page asks with
+///   MCP Apps' `ui/open-link` request, which opens it in a tab of its own (a same-origin page's
+///   links open so by themselves);
+/// - appearance is the frame's CSS `color-scheme`, which browsers hand the page to varying degrees;
+/// - `file://` addresses don't load from an `http(s)` page.
 ///
 /// ```no_run
 /// use rune::{WebView, el};
@@ -118,6 +145,8 @@ pub(crate) struct Pending {
     /// The background changed.
     pub(crate) background: bool,
     pub(crate) scripts: Vec<String>,
+    /// JSON for the page's `window.postMessage`.
+    pub(crate) messages: Vec<String>,
 }
 
 thread_local! {
@@ -127,11 +156,11 @@ thread_local! {
 }
 
 /// Whether any page exists on this thread.
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(any(test, target_os = "macos", target_arch = "wasm32")), allow(dead_code))]
 pub(crate) fn any() -> bool { PAGES.with_borrow(|pages| pages.iter().any(|p| p.strong_count() > 0)) }
 
 /// The page with `id`, while a handle to it lives.
-#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+#[cfg_attr(not(any(test, target_os = "macos", target_arch = "wasm32")), allow(dead_code))]
 pub(crate) fn find(id: u32) -> Option<Rc<Shared>> {
     PAGES.with_borrow_mut(|pages| {
         pages.retain(|p| p.strong_count() > 0);
@@ -213,6 +242,14 @@ impl WebView {
         self.wake();
     }
 
+    /// Posts `json` to the page's window, as `window.postMessage(json, '*')` run in the page
+    /// would, once its view exists; text that isn't JSON goes as a string. Unlike
+    /// [`run_script`](Self::run_script), this reaches a cross-origin page in a browser too.
+    pub fn post_message(&self, json: impl Into<String>) {
+        self.shared.pending.borrow_mut().messages.push(json.into());
+        self.wake();
+    }
+
     /// Called when the page's height changes (and when it first reports one), so `poll` can lay
     /// its element out again. Hand it the app's `setup` waker.
     pub fn set_waker(&self, waker: crate::Waker) { *self.shared.waker.borrow_mut() = Some(waker); }
@@ -227,18 +264,27 @@ impl WebView {
     fn wake(&self) {
         #[cfg(target_os = "macos")]
         macos::wake(self.shared.id);
+        #[cfg(target_arch = "wasm32")]
+        web::wake(self.shared.id);
     }
 }
 
 impl Shared {
     /// The page reported its height: tell the app when it changed.
-    #[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+    #[cfg_attr(not(any(test, target_os = "macos", target_arch = "wasm32")), allow(dead_code))]
     pub(crate) fn heard_height(&self, height: f32) {
         if !height.is_finite() || height <= 0.0 || self.height.get() == Some(height) { return; }
         self.height.set(Some(height));
         let waker = self.waker.borrow().clone();
         if let Some(waker) = waker { waker(); }
     }
+}
+
+/// The script that posts `json` to the page's own window: parsed, or as text when it isn't JSON.
+#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+pub(crate) fn message_script(json: &str) -> String {
+    let text = serde_json::to_string(json).unwrap_or_else(|_| "\"\"".into());
+    format!("(function(t){{var m;try{{m=JSON.parse(t);}}catch(e){{m=t;}}window.postMessage(m,'*');}})({text});")
 }
 
 impl El {
