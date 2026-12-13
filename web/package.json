@@ -1,0 +1,22 @@
+{
+  "name": "@studio/react",
+  "version": "0.1.0",
+  "description": "studio-ui's tokens and components for React, generated from crates/ui",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
+  },
+  "files": ["src", "fonts"],
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "check": "node scripts/sync.mjs && git diff --exit-code -- src/generated fonts && tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.6.0"
+  }
+}
