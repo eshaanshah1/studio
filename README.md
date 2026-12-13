@@ -4,6 +4,7 @@ One UI system for every app, built on [Rune](https://github.com/anomalyco/rune).
 
 - `crates/ui` (`studio-ui`): the library apps depend on. Tokens and components land here one at a time.
 - `apps/studio`: the Studio, which shows every foundation and component with its properties, states and code.
+- `web` (`@studio/react`): the same tokens and components for React, generated from `crates/ui` (see `web/README.md`).
 
 ```sh
 cargo run                                   # open the Studio
