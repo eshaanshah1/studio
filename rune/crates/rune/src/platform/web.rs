@@ -21,6 +21,7 @@ mod full_faces;
 mod gpu;
 mod handler;
 mod handover;
+mod keep_frame;
 pub(crate) mod health;
 mod input;
 mod islands;
@@ -328,6 +329,7 @@ struct Running {
     cursor: crate::cursor::os::OsCursor,
     #[cfg(debug_assertions)]
     _dev_state: Option<dev_state::Guard>,
+    keep_frame: Option<keep_frame::Guard>,
     _menus: crate::native_menu::MenuGuard,
     shortcuts: crate::shortcuts::Guard,
     input: input::Bridge,
@@ -340,6 +342,7 @@ impl Running {
     /// Ends the app: listeners off the page, then the GPU device, which the WebGPU backend
     /// doesn't destroy on drop.
     fn close(self) {
+        if let Some(keep) = &self.keep_frame { keep.save(self.app.rt()); }
         self.shared.set_visible(false);
         let device = self.owns_gpu_device.then(|| self.draw.gpu().map(|side| side.gpu.device.clone())).flatten();
         drop(self);
@@ -475,6 +478,7 @@ impl Browser {
         let mut pending = self.app.take().expect("one canvas initialization");
         #[cfg(debug_assertions)]
         let dev_state_key = pending.dev_state_key.take();
+        let keep_frame = pending.keep_frame.take();
         let fit_height = pending.fit_height;
         let keep_awake = pending.keep_awake;
         let spec_size = pending.size;
@@ -608,10 +612,11 @@ impl Browser {
         if keep_awake { input::sync_keep_awake(&input.handle, true); }
         #[cfg(debug_assertions)]
         let _dev_state = dev_state_key.map(|key| dev_state::install(key, Rc::downgrade(&self.running)));
+        let keep_frame = keep_frame.map(|key| keep_frame::install(key, Rc::downgrade(&self.running)));
         *self.running.borrow_mut() = Some(Running { draw, app, shared: self.shared.clone(), input, web_images: Default::default(), clipboard, frame_capture,
             clock: crate::frame::clock::FrameClock::new(now), suspended: false, full_redraw: true, embedded: self.embedded,
             document, presented: false, cpu_blocked_on_gpu: false, last_presented: None, window_key: "main".into(), owns_gpu_device, band: None, size: physical, on_ready, frame_reports, observability,
-            late_fonts, fonts: page_fonts, cursor, #[cfg(debug_assertions)] _dev_state, _menus: menus, shortcuts });
+            late_fonts, fonts: page_fonts, cursor, #[cfg(debug_assertions)] _dev_state, keep_frame, _menus: menus, shortcuts });
         if !queued_shared.is_empty() {
             for island in queued_shared {
                 if let Err(err) = self.islands.enqueue(island) {

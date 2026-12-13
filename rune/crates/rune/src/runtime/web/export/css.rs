@@ -14,7 +14,7 @@ use crate::el::{GradientGeometry, RadialGradient, TextSpec, Visual};
 
 pub(super) type Decls = Vec<(&'static str, String)>;
 
-fn num(v: f32) -> String {
+pub(super) fn num(v: f32) -> String {
     let r = (v * 100.0).round() / 100.0;
     if r == r.trunc() { format!("{}", r as i64) } else { format!("{r}") }
 }
@@ -25,7 +25,7 @@ fn flex_num(v: f32) -> String {
     if v > 0.0 && v < 0.01 { format!("{v}") } else { num(v) }
 }
 
-fn px(v: f32) -> String {
+pub(super) fn px(v: f32) -> String {
     if v == 0.0 { "0".into() } else { format!("{}px", num(v)) }
 }
 
@@ -325,7 +325,7 @@ fn mask([l, t, r, b]: [f32; 4], d: &mut Decls) {
     }
 }
 
-fn family(f: crate::tok::Family) -> String {
+pub(super) fn family(f: crate::tok::Family) -> String {
     match f {
         crate::tok::Family::Sans => "var(--rune-sans)".into(),
         crate::tok::Family::Mono | crate::tok::Family::SystemMono => "var(--rune-mono)".into(),
@@ -572,6 +572,17 @@ pub(super) fn text_html(spec: &TextSpec) -> String {
     if open_nowrap.is_some() { out.push_str("</span>"); }
     if open_link.is_some() { out.push_str("</a>"); }
     out
+}
+
+/// An icon as its own SVG, filling its element: one that names no colours draws in the
+/// element's `color`, as Rune tints it.
+pub(super) fn icon(icon: &crate::Icon) -> String {
+    let body = icon.body.trim_start();
+    let fit = " width=\"100%\" height=\"100%\" aria-hidden=\"true\" focusable=\"false\"";
+    match body.strip_prefix("<svg") {
+        Some(rest) => format!("<svg{fit}{rest}"),
+        None => format!("<svg viewBox=\"0 0 {v} {v}\"{fit} fill=\"currentColor\">{body}</svg>", v = num(icon.view)),
+    }
 }
 
 /// A shape as inline SVG: fills as paths, strokes as polylines, stretched like Rune's.

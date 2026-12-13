@@ -6,8 +6,8 @@ license.workspace = true
 version.workspace = true
 
 [dependencies]
-rune.workspace = true
-rune-kit.workspace = true
+rune = { workspace = true, default-features = true }
+rune-kit = { workspace = true, default-features = true }
 studio-ui.workspace = true
 
 [features]

@@ -472,9 +472,9 @@ impl WebHost {
             set_appearance(&view, shared.dark.get());
             set_background(&view, shared.background.get());
             load(&view, &shared.url.borrow());
-            // It loads the current address and appearance; scripts still wait for the page.
-            let scripts = std::mem::take(&mut shared.pending.borrow_mut().scripts);
-            shared.pending.replace(super::Pending { scripts, ..Default::default() });
+            // It loads the current address and appearance; scripts and messages still wait for the page.
+            let (scripts, messages) = { let mut p = shared.pending.borrow_mut(); (std::mem::take(&mut p.scripts), std::mem::take(&mut p.messages)) };
+            shared.pending.replace(super::Pending { scripts, messages, ..Default::default() });
             Some(view)
         }
     }
@@ -553,7 +553,7 @@ impl WebHost {
 fn due(page: &Page) -> bool {
     page.view.is_some() && page.shared.upgrade().is_some_and(|s| {
         let p = s.pending.borrow();
-        p.load || p.reload || p.appearance || p.background || (page.state == State::Live && !p.scripts.is_empty())
+        p.load || p.reload || p.appearance || p.background || (page.state == State::Live && !(p.scripts.is_empty() && p.messages.is_empty()))
     })
 }
 
@@ -562,9 +562,13 @@ fn apply_pending(page: &Page) {
     let (Some(view), Some(shared)) = (&page.view, page.shared.upgrade()) else { return };
     let (pending, scripts) = {
         let mut pending = shared.pending.borrow_mut();
-        let scripts = if page.state == State::Live { std::mem::take(&mut pending.scripts) } else { Vec::new() };
-        let kept = std::mem::take(&mut pending.scripts);
-        (std::mem::replace(&mut *pending, super::Pending { scripts: kept, ..Default::default() }), scripts)
+        let mut scripts = Vec::new();
+        if page.state == State::Live {
+            scripts = std::mem::take(&mut pending.scripts);
+            scripts.extend(pending.messages.drain(..).map(|m| super::message_script(&m)));
+        }
+        let (kept, messages) = (std::mem::take(&mut pending.scripts), std::mem::take(&mut pending.messages));
+        (std::mem::replace(&mut *pending, super::Pending { scripts: kept, messages, ..Default::default() }), scripts)
     };
     // SAFETY: WKWebView calls on the main thread.
     unsafe {

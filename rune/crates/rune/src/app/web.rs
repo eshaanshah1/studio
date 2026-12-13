@@ -185,6 +185,22 @@ impl<S: 'static> App<S> {
         self
     }
 
+    /// Keeps the page's last frame for its next visit: whenever the page is hidden (closed,
+    /// reloaded, sent behind another tab), its scene is written to `localStorage` under `key` as
+    /// static HTML at the window's width (what `--html` writes), as JSON `{"css": …, "body": …}`.
+    /// The page's own script can draw that before the wasm arrives and drop it on the canvas's
+    /// `runepresent`, so a return visit shows the app at once, as it was. Ignored on native.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
+    pub fn web_keep_frame(mut self, key: &str) -> Self {
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.keep_frame = Some(key.to_owned());
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = key;
+        self
+    }
+
     /// Add a font file (TrueType or OpenType, not WOFF) to [`AppSpec::fonts`] by URL, so a web
     /// app shares one download with the page's own `@font-face`. On web the browser fetches
     /// it, relative to the page, while the GPU starts, and the first frame waits for it; a
