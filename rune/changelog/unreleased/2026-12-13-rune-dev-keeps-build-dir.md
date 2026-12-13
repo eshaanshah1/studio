@@ -1,0 +1,1 @@
+- `rune dev`'s hot mode builds into its own mirror even when the app's cargo config sets a `build-dir` outside it (a build folder shared across worktrees), so fat linking still finds the rlibs it packs.

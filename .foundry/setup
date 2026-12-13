@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Foundry runs this in each new worktree.
+set -e
+
+# Bounds the build folder every worktree builds into; it skips itself while a build holds the folder.
+nohup node scripts/sweep-cargo.mjs >/dev/null 2>&1 &

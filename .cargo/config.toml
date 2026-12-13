@@ -1,6 +1,8 @@
-# Every build of this repo (the Studio window under `rune dev`, agents' builds and tests, apps
-# that build against it like Transfer) shares this one target dir, so Rune compiles once.
 [build]
-target-dir = "target"
+# Every checkout and worktree builds into one folder outside them (~/.cargo/build/studio), so the crates they share
+# compile and sit on disk once, not once a worktree. A relative target-dir gave each worktree its own 5-8 GB copy.
+# Cargo locks the folder, so two builds take turns. Only final binaries land in each tree's target/, so a session
+# runs what its own branch built. `scripts/sweep-cargo.mjs` keeps the folder under 20 GB.
+build-dir = "{cargo-cache-home}/build/studio"
 # Caches compiled crates across checkouts and worktrees (brew install sccache).
 rustc-wrapper = "sccache"

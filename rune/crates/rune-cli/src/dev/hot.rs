@@ -433,6 +433,9 @@ where
             .env("CARGO_INCREMENTAL", "1")
             .env("CARGO_BUILD_JOBS", cfg.jobs.to_string())
             .env("CARGO_TARGET_DIR", &build_dir)
+            // dx packs only the rlibs under the mirror, so a `build-dir` the app's config moves outside it (a
+            // build folder shared across worktrees) comes back here too.
+            .env("CARGO_BUILD_BUILD_DIR", &build_dir)
             .env("RUNE_DEV_GUARDED", "1")
             .env("RUNE_HOT", "1");
         if let Some(h) = &handoff {
