@@ -9,7 +9,7 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use rune::{Align, Cursor, El, Icon, Link, Pixels, Span, SurfaceFit, Tx, col, el, rich, row, text};
+use rune::{Align, Cursor, El, Icon, InlineIcon, Link, Pixels, Span, SurfaceFit, Tx, col, el, rich, row, text};
 use rune_kit::{Case, Markdown, MarkdownStyle};
 
 use crate::color::Colors;
@@ -224,22 +224,31 @@ type OnAction<S> = Rc<dyn Fn(&mut S, usize, &'static str, &mut Tx)>;
 const BUBBLE_MAX: f32 = 520.0;
 
 /// How an app links the words of a conversation: `dress` adds its own links to each reply (text
-/// links, glyphs, its own presses, over [`opens_links`]), and `press` hears a link pressed in
-/// what the person wrote ([`Turn::links`]).
+/// links, glyphs, its own presses, over [`opens_links`]), `press` hears a link pressed in what
+/// the person wrote ([`Turn::links`]), and [`Links::glyph`] leads one of those with a glyph, as
+/// `dress` can a reply's.
 pub struct Links<S> {
     dress: Rc<dyn Fn(Markdown) -> Markdown>,
     press: Rc<dyn Fn(&mut S, &str, &mut Tx)>,
+    glyph: Option<Rc<dyn Fn(&str) -> Option<InlineIcon>>>,
 }
 
 impl<S: 'static> Links<S> {
     pub fn new(dress: impl Fn(Markdown) -> Markdown + 'static, press: impl Fn(&mut S, &str, &mut Tx) + 'static) -> Links<S> {
-        Links { dress: Rc::new(dress), press: Rc::new(press) }
+        Links { dress: Rc::new(dress), press: Rc::new(press), glyph: None }
+    }
+
+    /// The glyph that leads a link in what the person wrote, by its id: a pull request's state,
+    /// say. None draws the link alone.
+    pub fn glyph(mut self, glyph: impl Fn(&str) -> Option<InlineIcon> + 'static) -> Links<S> {
+        self.glyph = Some(Rc::new(glyph));
+        self
     }
 }
 
 impl<S> Clone for Links<S> {
     fn clone(&self) -> Self {
-        Links { dress: self.dress.clone(), press: self.press.clone() }
+        Links { dress: self.dress.clone(), press: self.press.clone(), glyph: self.glyph.clone() }
     }
 }
 
@@ -375,13 +384,16 @@ fn words(c: &Colors, s: &str, followed: bool) -> El {
 }
 
 /// What the person wrote with `ranges` drawn as links in the replies' link colour, each pressed
-/// as its id.
+/// as its id and led by its glyph when [`Links::glyph`] has one.
 fn linked<S: 'static>(c: &Colors, s: &str, ranges: &[(Range<usize>, String)], links: &Links<S>) -> El {
     let ok = |r: &Range<usize>| r.start < r.end && s.get(r.clone()).is_some();
     let spans: Vec<Span> = ranges.iter().filter(|(r, _)| ok(r)).map(|(r, _)| Span { color: Some(c.caret), underline: Some(c.caret.alpha(0.4)), ..Span::new(r.start, r.end) }).collect();
     let mut t = text(s.to_owned()).font(ty::body()).color(c.text).selectable(true).wrap_anywhere().spans(spans);
     for (r, id) in ranges.iter().filter(|(r, _)| ok(r)) {
         t = t.link(Link::new(r.clone(), id.clone()));
+        if let Some(icon) = links.glyph.as_ref().and_then(|g| g(id)) {
+            t = t.inline_icon(r.start, icon);
+        }
     }
     let press = links.press.clone();
     t.on_link(move |st: &mut S, id: &str, tx: &mut Tx| press(st, id, tx))
@@ -640,6 +652,23 @@ mod tests {
         assert!(bubble.rect[2] <= super::BUBBLE_MAX, "the bubble keeps to its width: {:?}", bubble.rect);
         // One line, had it run past the edge; broken inside the word, several.
         assert!(words.rect[3] > 3.0 * crate::text::body().line_height, "the word wraps: {:?}", words.rect);
+    }
+
+    #[test]
+    fn a_link_in_a_bubble_is_led_by_its_glyph() {
+        fn view(glyph: &bool, _: &mut rune::Cx<bool>) -> rune::El {
+            let c = Colors::new(true);
+            let links = super::Links::new(|md| md, |_: &mut bool, _: &str, _: &mut rune::Tx| {});
+            let links = if *glyph { links.glyph(|id| (id == "pr").then(|| rune::InlineIcon::glyph(&crate::icons::MERGE).size(13.0).gap(3.0))) } else { links };
+            super::bubble(&c, super::linked(&c, "see acme/widgets#12", &[(4..19, "pr".to_owned())], &links), false)
+        }
+        let bubble = |glyph: bool| {
+            let mut rt = Runtime::new(glyph, view, (900.0, 600.0), Env::new(true, 1.0));
+            rt.frame(0.0);
+            rt.elements().iter().find(|e| e.key.as_deref() == Some("bubble")).expect("the bubble").rect[2]
+        };
+        let (plain, led) = (bubble(false), bubble(true));
+        assert!((led - plain - 16.0).abs() < 0.5, "the glyph and its gap widen the bubble by 16: {plain} then {led}");
     }
 
     #[test]
